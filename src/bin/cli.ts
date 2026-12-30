@@ -107,7 +107,7 @@ try {
 						type: 'boolean',
 					}),
 			async ({ folder, json, provider, strict, tier, verbose, warn, worker }) => {
-				setDefaultLogOptions({ verbose })
+				setDefaultLogOptions({ name: cliCommandName, verbose })
 				const options = { folder, provider, strict, tier, warn, worker }
 				// Any tier is possible here, and `checkLimits` rejects the ones that the provider doesn't have
 				const report = await checkLimits(options as CheckOptions)

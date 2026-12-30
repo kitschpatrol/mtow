@@ -1,12 +1,8 @@
-<!-- title -->
-
 # mtow
-
-<!-- /title -->
 
 <!-- badges -->
 
-[![NPM Package mtow](https://img.shields.io/npm/v/mtow.svg)](https://www.npmjs.com/package/mtow)
+[![NPM Package @kitschpatrol/mtow](https://img.shields.io/npm/v/@kitschpatrol/mtow.svg)](https://www.npmjs.com/package/@kitschpatrol/mtow)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/license/mit)
 [![CI](https://github.com/kitschpatrol/mtow/actions/workflows/ci.yml/badge.svg)](https://github.com/kitschpatrol/mtow/actions/workflows/ci.yml)
 [![Homebrew](https://img.shields.io/badge/Homebrew-kitschpatrol%2Ftap%2Fmtow-FBB040?logo=homebrew&logoColor=white)](https://github.com/kitschpatrol/homebrew-tap/blob/HEAD/Formula/mtow.rb)
@@ -100,14 +96,14 @@ It supports a variety of platforms and tiers:
 
 ### Installation
 
-There are several ways to install mtow depending on how you're planning to use it:
+There are several ways to install @kitschpatrol/mtow depending on how you're planning to use it:
 
 #### CLI
 
 Run it once without installing:
 
 ```sh
-npx mtow
+npx @kitschpatrol/mtow
 ```
 
 Or install it globally with Homebrew:
@@ -119,7 +115,7 @@ brew install kitschpatrol/tap/mtow
 Or install it globally with npm:
 
 ```sh
-npm install --global mtow
+npm install --global @kitschpatrol/mtow
 ```
 
 #### Library
@@ -127,7 +123,7 @@ npm install --global mtow
 Add it to your project as a development dependency to import the TypeScript API. This also puts the `mtow` CLI on your project's path:
 
 ```sh
-npm install --save-dev mtow
+npm install --save-dev @kitschpatrol/mtow
 ```
 
 <!-- /install -->
@@ -264,7 +260,7 @@ The options of `checkLimits` have the same names and defaults as the CLI's:
 Stop a build script if the site is too heavy:
 
 ```ts
-import { checkLimits, formatReport } from 'mtow'
+import { checkLimits, formatReport } from '@kitschpatrol/mtow'
 
 const report = await checkLimits({ folder: 'dist', provider: 'github-pages' })
 
@@ -276,7 +272,7 @@ if (!report.ok) {
 Do something with each file over the limit:
 
 ```ts
-import { checkLimits } from 'mtow'
+import { checkLimits } from '@kitschpatrol/mtow'
 
 const { checks } = await checkLimits({ tier: 'paid' })
 
