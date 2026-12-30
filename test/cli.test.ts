@@ -125,6 +125,14 @@ describe('checks', () => {
 		})
 	})
 
+	it('should only check the Worker with --no-folder', async () => {
+		const root = await createFolder({ 'build/index.js': 10, 'dist/video.mp4': 26 * mebibyte })
+		const { code, stdout } = await run(['--no-folder', '--worker', 'build'], root)
+		expect(code).toBe(0)
+		expect(stdout).toContain('Worker in build')
+		expect(stdout).not.toContain('dist')
+	})
+
 	it('should exit with 1 for a failure with --json', async () => {
 		const root = await createFolder({ 'dist/video.mp4': 26 * mebibyte })
 		const { code, stdout } = await run(['--json'], root)
@@ -161,6 +169,7 @@ describe('errors', () => {
 		[[], 'No "dist" folder in'],
 		[[''], 'The path of the build folder is empty'],
 		[['--worker', ''], 'The path of the Worker is empty'],
+		[['--no-worker'], 'There is no --no-worker option'],
 		[['--provider'], 'Not enough arguments following: provider'],
 		[['-t', '--strict'], 'Not enough arguments following: t'],
 		[['--provider', 'geocities'], 'Choices: '],

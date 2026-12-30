@@ -173,9 +173,9 @@ Usage:
 mtow [folder]
 ```
 
-| Positional Argument | Description           | Type     | Default                                                    |
-| ------------------- | --------------------- | -------- | ---------------------------------------------------------- |
-| `folder`            | Build folder to check | `string` | `dist`, or the output of `cf build` for Cloudflare Workers |
+| Positional Argument | Description                                                       | Type     | Default                                                    |
+| ------------------- | ----------------------------------------------------------------- | -------- | ---------------------------------------------------------- |
+| `folder`            | Build folder to check; use `--no-folder` to only check `--worker` | `string` | `dist`, or the output of `cf build` for Cloudflare Workers |
 
 | Option               | Description                                                                  | Type                                                                                                                                                                                                                | Default                |
 | -------------------- | ---------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------- |
@@ -223,6 +223,12 @@ Include the size of a Worker that Wrangler bundled:
 
 ```sh
 wrangler deploy --dry-run --outdir build && mtow --worker build
+```
+
+Only check a Worker, even if there's a `dist` folder:
+
+```sh
+mtow --no-folder --worker build
 ```
 
 List the files that are too large with [jq](https://jqlang.org):

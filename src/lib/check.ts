@@ -5,7 +5,7 @@ import { log } from './log'
 import { measureFolder, measureWorker } from './measure'
 import { getLimits, providers } from './providers'
 
-export type CheckOptions = {
+type BuildOptions = {
 	/**
 	 * Build folder to check, `.cloudflare/output`, or a Worker's folder in it.
 	 *
@@ -15,24 +15,11 @@ export type CheckOptions = {
 	 */
 	folder?: false | string | undefined
 	/**
-	 * Where the site is hosted.
-	 *
-	 * @default 'cloudflare-workers'
-	 */
-	provider?: ProviderName | undefined
-	/**
 	 * Count warnings as failures.
 	 *
 	 * @default false
 	 */
 	strict?: boolean | undefined
-	/**
-	 * Hosting plan. The tiers depend on the provider, but there's always a free
-	 * one.
-	 *
-	 * @default 'free'
-	 */
-	tier?: TierName | undefined
 	/**
 	 * Percentage of a limit to start warning at. False turns off all warnings,
 	 * and skips limits that are only recommendations or don't always apply.
@@ -48,6 +35,29 @@ export type CheckOptions = {
 }
 
 const defaults = { provider: 'cloudflare-workers', tier: 'free', warn: 80 } as const
+
+type ProviderOptions<Name extends ProviderName> = {
+	/**
+	 * Where the site is hosted.
+	 *
+	 * @default 'cloudflare-workers'
+	 */
+	provider: Name
+	/**
+	 * Hosting plan. The tiers depend on the provider, but there's always a free
+	 * one.
+	 *
+	 * @default 'free'
+	 */
+	tier?: TierName<Name> | undefined
+}
+
+type DefaultProviderOptions = Pick<ProviderOptions<typeof defaults.provider>, 'tier'> & {
+	provider?: undefined
+}
+
+export type CheckOptions = BuildOptions &
+	(DefaultProviderOptions | { [Name in ProviderName]: ProviderOptions<Name> }[ProviderName])
 
 /** How a value compares to a limit. */
 export type Status = 'fail' | 'pass' | 'warn'
@@ -90,11 +100,24 @@ export type Report = {
 
 /** Find the limits to check, and reject options that are invalid. */
 function resolveLimits({
+	folder,
 	provider = defaults.provider,
 	tier = defaults.tier,
 	warn = defaults.warn,
 	worker,
-}: CheckOptions): ResolvedLimit[] {
+}: BuildOptions & {
+	provider?: ProviderName | undefined
+	tier?: TierName | undefined
+}): ResolvedLimit[] {
+	// Empty paths would resolve to the current directory
+	if (folder === '') {
+		throw new Error('The path of the build folder is empty.')
+	}
+
+	if (worker === '') {
+		throw new Error('The path of the Worker is empty.')
+	}
+
 	if (warn !== false && (!(warn > 0) || !(warn <= 100))) {
 		throw new Error(
 			`Invalid warning threshold "${warn}". Use a percentage from 1 to 100, or false.`,
@@ -154,7 +177,7 @@ export async function checkLimits(options: CheckOptions = {}): Promise<Report> {
 		worker,
 	} = options
 
-	const limits = resolveLimits({ provider, tier, warn, worker })
+	const limits = resolveLimits({ folder, provider, tier, warn, worker })
 	const build = await findBuild(provider, folder, worker)
 	log.debug(`Checking ${[build.folder, build.worker].filter(Boolean).join(' and ')}`)
 

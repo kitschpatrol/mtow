@@ -3,7 +3,7 @@
 import { log, setDefaultLogOptions } from 'lognow'
 import yargs from 'yargs'
 import { hideBin } from 'yargs/helpers'
-import type { ProviderName, TierName } from '../lib'
+import type { CheckOptions, ProviderName, TierName } from '../lib'
 import { bin, version } from '../../package.json' with { type: 'json' }
 import { checkLimits, formatReport, providers, setLogger } from '../lib'
 
@@ -37,6 +37,15 @@ function parseWarn(value: unknown): false | number {
 	throw new Error(`Invalid --warn value "${String(value)}". Use a percentage from 1 to 100.`)
 }
 
+/** Yargs passes false for `--no-worker`. */
+function parseWorker(value: unknown): string | undefined {
+	if (value === undefined || typeof value === 'string') {
+		return value
+	}
+
+	throw new Error('There is no --no-worker option. Leave out --worker instead.')
+}
+
 const cliCommandName = Object.keys(bin).at(0)!
 const yargsInstance = yargs(hideBin(process.argv))
 
@@ -52,7 +61,7 @@ try {
 				command
 					.positional('folder', {
 						defaultDescription: '`dist`, or the output of `cf build` for Cloudflare Workers',
-						describe: 'Build folder to check',
+						describe: 'Build folder to check; use `--no-folder` to only check `--worker`',
 						type: 'string',
 					})
 					.option('provider', {
@@ -81,6 +90,7 @@ try {
 						type: 'boolean',
 					})
 					.option('worker', {
+						coerce: parseWorker,
 						description:
 							'File or folder with the bundled Worker code, if `cf build` did not create it',
 						requiresArg: true,
@@ -98,7 +108,9 @@ try {
 					}),
 			async ({ folder, json, provider, strict, tier, verbose, warn, worker }) => {
 				setDefaultLogOptions({ verbose })
-				const report = await checkLimits({ folder, provider, strict, tier, warn, worker })
+				const options = { folder, provider, strict, tier, warn, worker }
+				// Any tier is possible here, and `checkLimits` rejects the ones that the provider doesn't have
+				const report = await checkLimits(options as CheckOptions)
 				const output = json
 					? JSON.stringify(report, undefined, process.stdout.isTTY ? 2 : undefined)
 					: formatReport(report)

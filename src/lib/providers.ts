@@ -4,10 +4,13 @@ import { parseSize } from './size'
 /** A hosting provider in the limits file, like `cloudflare-workers`. */
 export type ProviderName = keyof typeof data
 
-/** A plan of any provider in the limits file. Every provider has a `free` tier. */
-export type TierName = {
-	[Name in ProviderName]: keyof (typeof data)[Name]['tiers']
-}[ProviderName]
+/**
+ * A plan of one provider in the limits file, or of any provider by default.
+ * Every provider has a `free` tier.
+ */
+export type TierName<Name extends ProviderName = ProviderName> = {
+	[Key in Name]: keyof (typeof data)[Key]['tiers']
+}[Name]
 
 /** Something a provider limits. */
 export type LimitName =

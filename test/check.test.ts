@@ -365,6 +365,7 @@ describe('providers and tiers', () => {
 		await expect(checkLimits({ folder, provider: 'toString' })).rejects.toThrow(
 			'Unknown provider "toString". Use one of: cloudflare-pages, cloudflare-workers, gitlab-pages, neocities, netlify, vercel.',
 		)
+		// @ts-expect-error - Only the tiers of the default provider are valid without one
 		await expect(checkLimits({ folder, tier: 'pro' })).rejects.toThrow(
 			'Cloudflare Workers has no "pro" tier. Use one of: free, paid.',
 		)
@@ -605,6 +606,7 @@ describe('validateOptions', () => {
 
 	it('should reject options that would fail later', () => {
 		expect(() => {
+			// @ts-expect-error - Vercel doesn't have this tier
 			validateOptions({ provider: 'vercel', tier: 'paid' })
 		}).toThrow('Vercel has no "paid" tier. Use one of: free.')
 		expect(() => {
@@ -616,5 +618,11 @@ describe('validateOptions', () => {
 		expect(() => {
 			validateOptions({ provider: 'netlify', worker: 'worker.js' })
 		}).toThrow('Netlify has no limit on the size of a Worker')
+		expect(() => {
+			validateOptions({ folder: '' })
+		}).toThrow('The path of the build folder is empty')
+		expect(() => {
+			validateOptions({ worker: '' })
+		}).toThrow('The path of the Worker is empty')
 	})
 })

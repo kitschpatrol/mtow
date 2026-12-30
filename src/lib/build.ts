@@ -130,11 +130,6 @@ async function findDefaultFolder(provider: ProviderName): Promise<string | undef
 }
 
 async function resolveFolder(folder: string): Promise<string> {
-	// An empty path would resolve to the current directory
-	if (folder === '') {
-		throw new Error('The path of the build folder is empty.')
-	}
-
 	const resolvedFolder = path.resolve(folder)
 	if ((await getType(resolvedFolder)) !== 'folder') {
 		throw new Error(`No folder at ${resolvedFolder}`)
@@ -144,10 +139,6 @@ async function resolveFolder(folder: string): Promise<string> {
 }
 
 async function resolveWorker(worker: string): Promise<string> {
-	if (worker === '') {
-		throw new Error('The path of the Worker is empty.')
-	}
-
 	const resolvedWorker = path.resolve(worker)
 	if ((await getType(resolvedWorker)) === undefined) {
 		throw new Error(`No Worker at ${resolvedWorker}`)
