@@ -137,6 +137,19 @@ describe('formatReport', () => {
 		)
 	})
 
+	it('should explain a limit with its note, but only for problems', () => {
+		const note = 'Folders count too.'
+		const usage = [{ path: 'images', value: 19_000 }]
+		const warning: Check = { ...files, actual: 19_000, note, status: 'warn', usage }
+		expect(format({ checks: [warning] }).slice(3, 7)).toEqual([
+			'! Files  19,000 of 20,000 (95%)',
+			'    19,000  images',
+			'    Note: Folders count too.',
+			'',
+		])
+		expect(format({ checks: [{ ...files, note }] }).join('\n')).not.toContain('Note')
+	})
+
 	it('should only link to each source once, and only for problems', () => {
 		const warning: Check = { ...files, actual: 19_000, status: 'warn' }
 		const lines = format({

@@ -322,7 +322,7 @@ Each limit links to its source. Going over a limit marked with \* is a warning i
 
 <!-- /limits -->
 
-Some limits have a note in [`limits.json`](src/lib/limits.json) about when they apply, or about how the documentation differs from what the host enforces.
+Some limits have a note about when they apply, or about how the documentation differs from what the host enforces. Reports include it if your build is close to or over the limit, and [`limits.json`](src/lib/limits.json) has all of them.
 
 Hosts change their limits without much notice, so a [GitHub Actions workflow](.github/workflows/update-limits.yml) runs an [agent skill](.claude/skills/update-limits/SKILL.md) every month that checks each source and opens a pull request if something changed. To run it yourself, invoke the `/update-limits` skill, or `/update-limits netlify` for a single provider.
 

@@ -40,7 +40,7 @@
 			},
 			"redirectLength": {
 				"max": 1000,
-				"note": "Cloudflare's open source parser accepts up to 2,000 characters.",
+				"note": "Cloudflare's own parser accepts up to 2,000 characters, so slightly longer rules might still work.",
 				"source": "https://developers.cloudflare.com/workers/platform/limits/#static-assets"
 			},
 			"workerSize": {
@@ -107,7 +107,7 @@
 			},
 			"redirectLength": {
 				"max": 1000,
-				"note": "Cloudflare's open source parser accepts up to 2,000 characters.",
+				"note": "Cloudflare's own parser accepts up to 2,000 characters, so slightly longer rules might still work.",
 				"source": "https://developers.cloudflare.com/pages/platform/limits/#redirects"
 			}
 		}

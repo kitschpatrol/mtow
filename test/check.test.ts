@@ -25,7 +25,12 @@ vi.mock('../src/lib/limits.json', () => ({
 				headerLength: { max: 20, source: 'https://example.com/headers' },
 				headerRules: { max: 2, source: 'https://example.com/headers' },
 				redirectLength: { max: 20, source: 'https://example.com/redirects' },
-				sourceMapSize: { advisory: true, max: '1 KiB', source: 'https://example.com/maps' },
+				sourceMapSize: {
+					advisory: true,
+					max: '1 KiB',
+					note: 'Only applies to uploaded source maps.',
+					source: 'https://example.com/maps',
+				},
 				staticRedirects: { max: 2, source: 'https://example.com/redirects' },
 				workerSize: { max: '2 KiB', source: 'https://example.com/worker' },
 			},
@@ -399,7 +404,11 @@ describe('finding the build', () => {
 			status: 'fail',
 			usage: [{ path: 'index.js', value: 3000 }],
 		})
-		expect(getCheck(report, 'sourceMapSize')).toMatchObject({ actual: 9000, status: 'warn' })
+		expect(getCheck(report, 'sourceMapSize')).toMatchObject({
+			actual: 9000,
+			note: 'Only applies to uploaded source maps.',
+			status: 'warn',
+		})
 		expect(await checkLimits({ provider: 'cloudflare-pages' })).toMatchObject({
 			folder: path.join(root, 'dist'),
 			worker: undefined,

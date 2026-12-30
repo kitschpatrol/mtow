@@ -69,6 +69,8 @@ export type Check = {
 	limit: LimitName
 	/** The highest value the provider accepts. Bytes for sizes. */
 	max: number
+	/** When the limit applies, or what the documentation leaves out. */
+	note?: string | undefined
 	/** Documentation that states the limit. */
 	source: string
 	status: Status
@@ -193,7 +195,7 @@ export async function checkLimits(options: CheckOptions = {}): Promise<Report> {
 	}
 
 	const checks = limits.flatMap((limit): Check[] => {
-		const { max, name, source } = limit
+		const { max, name, note, source } = limit
 		const measurement = measurements[name]
 		if (measurement === undefined) {
 			return []
@@ -203,7 +205,7 @@ export async function checkLimits(options: CheckOptions = {}): Promise<Report> {
 		const status = getStatus(actual, limit, warn)
 		const usage =
 			status === 'pass' ? [] : findUsage(max, (value) => getStatus(value, limit, warn) !== 'pass')
-		return [{ actual, limit: name, max, source, status, usage }]
+		return [{ actual, limit: name, max, note, source, status, usage }]
 	})
 
 	return {

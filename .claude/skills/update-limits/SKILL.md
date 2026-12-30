@@ -19,7 +19,7 @@ Each key is a provider's name on the command line, like `cloudflare-workers`. Th
 - Counts are numbers. Sizes are strings with a unit, like `"25 MiB"`.
 - `source` is the page that states the number, with an anchor to the closest heading.
 - `advisory: true` marks a limit that the provider only recommends, or that doesn't apply to every way of deploying. Going over it is a warning, not a failure. Don't add it to a limit that the documentation states as a maximum, even if the provider enforces it loosely or deploys the site without what's over it, like extra redirects.
-- `note` explains what the documentation leaves out, like a unit that turned out to be binary. Keep it to a sentence or two.
+- `note` explains what the documentation leaves out, like a unit that turned out to be binary. Reports print it when a build is close to or over the limit, so write it for someone who has to fix their build, and keep it to a sentence or two.
 - `ignore` and `ignoreFile` describe files the provider doesn't upload or count. `countsFolders` is for providers that count a folder as a file.
 
 ## Steps

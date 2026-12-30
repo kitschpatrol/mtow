@@ -77,6 +77,7 @@ function formatCheck(check: Check, limit: ResolvedLimit | undefined, label: stri
 	return [
 		`${styleText(color, symbol)} ${label}  ${check.status === 'pass' ? summary : styleText(color, summary)}`,
 		...formatUsage(check, format),
+		...(check.status === 'pass' || check.note === undefined ? [] : [`    Note: ${check.note}`]),
 	]
 }
 

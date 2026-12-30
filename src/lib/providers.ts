@@ -38,7 +38,10 @@ export type Limit = {
 	advisory?: boolean
 	/** Highest value the provider accepts, for all tiers or for each one. */
 	max: LimitValue | Partial<Record<TierName, LimitValue>>
-	/** Anything the documentation leaves out or gets wrong. */
+	/**
+	 * Anything the documentation leaves out or gets wrong. Reports show it to
+	 * people whose build is close to or over the limit.
+	 */
 	note?: string
 	/** Documentation that states the limit. */
 	source: string
@@ -68,6 +71,7 @@ export type ResolvedLimit = {
 	/** Bytes for sizes, a plain number otherwise. */
 	max: number
 	name: LimitName
+	note: string | undefined
 	source: string
 }
 
@@ -92,7 +96,7 @@ export function getLimits(providerName: ProviderName, tier: TierName): ResolvedL
 	}
 
 	const limits: ResolvedLimit[] = []
-	for (const [name, { advisory = false, max, source }] of Object.entries(provider.limits)) {
+	for (const [name, { advisory = false, max, note, source }] of Object.entries(provider.limits)) {
 		const value = typeof max === 'object' ? max[tier] : max
 		if (value !== undefined) {
 			limits.push({
@@ -101,6 +105,7 @@ export function getLimits(providerName: ProviderName, tier: TierName): ResolvedL
 				isSize: typeof value === 'string',
 				max: typeof value === 'string' ? parseSize(value) : value,
 				name: name as LimitName,
+				note,
 				source,
 			})
 		}
