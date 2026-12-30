@@ -89,7 +89,22 @@ function formatPath(target: string): string {
 	return relativePath.startsWith('..') ? target : relativePath
 }
 
-function formatSummary({ checks, ok }: Report): string {
+function formatPlatform({ provider, tier }: Report): string {
+	const { name, tiers } = providers[provider]
+	return `${name} (${tiers[tier] ?? tier})`
+}
+
+/** Whether the provider's sizes are powers of 1024, if it has any. */
+function getIsBinary({ provider, tier }: Report): boolean | undefined {
+	return getLimits(provider, tier).find(({ isSize }) => isSize)?.isBinary
+}
+
+function formatFolder(report: Report, folder: string): string {
+	const size = formatSize(report.totalSize, getIsBinary(report))
+	return `${pluralize(report.fileCount, 'file')}, ${size} in ${formatPath(folder)}`
+}
+
+function formatVerdict({ checks, ok }: Report): string {
 	const failures = checks.filter(({ status }) => status === 'fail').length
 	if (failures > 0) {
 		return styleText('red', `Over ${pluralize(failures, 'limit')}.`)
@@ -107,35 +122,60 @@ function formatSummary({ checks, ok }: Report): string {
 }
 
 /**
+ * Format a report as a single line without colors, for logs. It doesn't say
+ * which files are the problem.
+ */
+export function formatSummary(report: Report): string {
+	const { checks, folder, worker } = report
+	const count = (status: Status): number => checks.filter((check) => check.status === status).length
+	const failures = count('fail')
+	const warnings = count('warn')
+	const verdict =
+		failures > 0
+			? `Over ${pluralize(failures, 'limit')}`
+			: warnings > 0
+				? pluralize(warnings, 'warning')
+				: 'Within all limits'
+
+	const contents: string[] = []
+	if (folder !== undefined) {
+		contents.push(formatFolder(report, folder))
+	}
+
+	if (worker !== undefined) {
+		const size = checks.find(({ limit }) => limit === 'workerSize')?.actual ?? 0
+		const location = folder === undefined ? ` in ${formatPath(worker)}` : ''
+		contents.push(`${formatSize(size, getIsBinary(report))} Worker${location}`)
+	}
+
+	return `${verdict} for ${formatPlatform(report)}: ${contents.join(', ')}`
+}
+
+/**
  * Format a report as text for people to read. Colors are left out if the
  * terminal doesn't support them.
  */
 export function formatReport(report: Report): string {
-	const { countsFolders, name, tiers } = providers[report.provider]
+	const { countsFolders } = providers[report.provider]
 	const labels = countsFolders ? { ...limitLabels, fileCount: 'Files and folders' } : limitLabels
 	const limits = new Map(
 		getLimits(report.provider, report.tier).map((limit) => [limit.name, limit]),
 	)
-	const isBinary = limits.values().find(({ isSize }) => isSize)?.isBinary
 	const labelWidth = Math.max(...report.checks.map(({ limit }) => labels[limit].length))
 	const sources = new Set(
 		report.checks.filter(({ status }) => status !== 'pass').map(({ source }) => source),
 	)
 
 	return [
-		styleText('bold', `${name} (${tiers[report.tier] ?? report.tier})`),
-		...(report.folder === undefined
-			? []
-			: [
-					`${pluralize(report.fileCount, 'file')}, ${formatSize(report.totalSize, isBinary)} in ${formatPath(report.folder)}`,
-				]),
+		styleText('bold', formatPlatform(report)),
+		...(report.folder === undefined ? [] : [formatFolder(report, report.folder)]),
 		...(report.worker === undefined ? [] : [`Worker in ${formatPath(report.worker)}`]),
 		'',
 		...report.checks.flatMap((check) =>
 			formatCheck(check, limits.get(check.limit), labels[check.limit].padEnd(labelWidth)),
 		),
 		'',
-		formatSummary(report),
+		formatVerdict(report),
 		...Array.from(sources, (source) => `See ${source}`),
 	].join('\n')
 }

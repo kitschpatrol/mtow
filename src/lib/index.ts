@@ -1,6 +1,6 @@
-export { checkLimits } from './check'
+export { checkLimits, validateOptions } from './check'
 export type { Check, CheckOptions, Report, Status } from './check'
-export { formatReport } from './format'
+export { formatReport, formatSummary } from './format'
 export { setLogger } from './log'
 export type { Usage } from './measure'
 export { providers } from './providers'

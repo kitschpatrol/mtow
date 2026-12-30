@@ -2,7 +2,7 @@ import path from 'node:path'
 import { stripVTControlCharacters } from 'node:util'
 import { describe, expect, it, vi } from 'vitest'
 import type { Check, Report } from '../src/lib'
-import { formatReport } from '../src/lib'
+import { formatReport, formatSummary } from '../src/lib'
 
 vi.mock('../src/lib/limits.json', () => ({
 	default: {
@@ -182,5 +182,31 @@ describe('formatReport', () => {
 		expect(format({ folder })[1]).toBe(`1,234 files, 3 MiB in ${folder}`)
 		expect(format({ folder: process.cwd() })[1]).toBe('1,234 files, 3 MiB in .')
 		expect(format({ folder: undefined, worker: path.resolve('out') })[1]).toBe('Worker in out')
+	})
+})
+
+describe('formatSummary', () => {
+	const workerSize: Check = { ...files, actual: 1.5 * mebibyte, limit: 'workerSize' }
+
+	it('should describe the build in one line', () => {
+		expect(formatSummary(report)).toBe(
+			'Within all limits for Cloudflare Workers (Free): 1,234 files, 3 MiB in dist',
+		)
+		const worker = path.resolve('out')
+		expect(formatSummary({ ...report, checks: [files, workerSize], worker })).toBe(
+			'Within all limits for Cloudflare Workers (Free): 1,234 files, 3 MiB in dist, 1.5 MiB Worker',
+		)
+		expect(formatSummary({ ...report, checks: [workerSize], folder: undefined, worker })).toBe(
+			'Within all limits for Cloudflare Workers (Free): 1.5 MiB Worker in out',
+		)
+	})
+
+	it('should count limits that are a problem', () => {
+		const failed: Check = { ...files, status: 'fail' }
+		const warned: Check = { ...files, status: 'warn' }
+		expect(formatSummary({ ...report, checks: [failed, warned, failed], ok: false })).toContain(
+			'Over 2 limits for ',
+		)
+		expect(formatSummary({ ...report, checks: [files, warned] })).toContain('1 warning for ')
 	})
 })

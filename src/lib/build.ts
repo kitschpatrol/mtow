@@ -161,16 +161,24 @@ async function resolveWorker(worker: string): Promise<string> {
  *
  * @param provider - Decides where to look if there's no folder
  * @param folder - Build folder, `.cloudflare/output`, or a Worker's folder in
- *   it
+ *   it. False if there's only a Worker.
  * @param worker - Bundled Worker code from somewhere else
  * @throws {Error} If there's nothing to check
  */
 export async function findBuild(
 	provider: ProviderName,
-	folder?: string,
+	folder?: false | string,
 	worker?: string,
 ): Promise<Build> {
 	const resolvedWorker = worker === undefined ? undefined : await resolveWorker(worker)
+	if (folder === false) {
+		if (resolvedWorker === undefined) {
+			throw new Error('There is nothing to check without a build folder or a Worker.')
+		}
+
+		return { folder: undefined, worker: resolvedWorker }
+	}
+
 	const resolvedFolder =
 		folder === undefined ? await findDefaultFolder(provider) : await resolveFolder(folder)
 

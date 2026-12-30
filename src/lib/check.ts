@@ -10,9 +10,10 @@ export type CheckOptions = {
 	 * Build folder to check, `.cloudflare/output`, or a Worker's folder in it.
 	 *
 	 * Defaults to `dist`. For Cloudflare Workers, the default Worker in
-	 * `.cloudflare/output` comes first if there is one.
+	 * `.cloudflare/output` comes first if there is one. False only checks
+	 * `worker`.
 	 */
-	folder?: string | undefined
+	folder?: false | string | undefined
 	/**
 	 * Where the site is hosted.
 	 *
@@ -45,6 +46,8 @@ export type CheckOptions = {
 	 */
 	worker?: string | undefined
 }
+
+const defaults = { provider: 'cloudflare-workers', tier: 'free', warn: 80 } as const
 
 /** How a value compares to a limit. */
 export type Status = 'fail' | 'pass' | 'warn'
@@ -85,13 +88,19 @@ export type Report = {
 	worker: string | undefined
 }
 
-/** Find the limits to check, and reject options that don't fit the provider. */
+/** Find the limits to check, and reject options that are invalid. */
 function resolveLimits({
-	provider = 'cloudflare-workers',
-	tier = 'free',
-	warn,
+	provider = defaults.provider,
+	tier = defaults.tier,
+	warn = defaults.warn,
 	worker,
 }: CheckOptions): ResolvedLimit[] {
+	if (warn !== false && (!(warn > 0) || !(warn <= 100))) {
+		throw new Error(
+			`Invalid warning threshold "${warn}". Use a percentage from 1 to 100, or false.`,
+		)
+	}
+
 	const limits = getLimits(provider, tier).filter(({ isAdvisory }) => warn !== false || !isAdvisory)
 	const { name } = providers[provider]
 
@@ -106,6 +115,16 @@ function resolveLimits({
 	}
 
 	return limits
+}
+
+/**
+ * Check options without a build, to find mistakes before a long build starts.
+ * Doesn't look for `folder` or `worker`, since they might not exist yet.
+ *
+ * @throws {Error} If an option is invalid
+ */
+export function validateOptions(options: CheckOptions): void {
+	resolveLimits(options)
 }
 
 function getStatus(
@@ -128,18 +147,12 @@ function getStatus(
 export async function checkLimits(options: CheckOptions = {}): Promise<Report> {
 	const {
 		folder,
-		provider = 'cloudflare-workers',
+		provider = defaults.provider,
 		strict = false,
-		tier = 'free',
-		warn = 80,
+		tier = defaults.tier,
+		warn = defaults.warn,
 		worker,
 	} = options
-
-	if (warn !== false && (!(warn > 0) || !(warn <= 100))) {
-		throw new Error(
-			`Invalid warning threshold "${warn}". Use a percentage from 1 to 100, or false.`,
-		)
-	}
 
 	const limits = resolveLimits({ provider, tier, warn, worker })
 	const build = await findBuild(provider, folder, worker)

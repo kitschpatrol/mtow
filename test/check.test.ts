@@ -4,7 +4,7 @@ import { mkdir } from 'node:fs/promises'
 import path from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { Check, LimitName, Report } from '../src/lib'
-import { checkLimits, setLogger } from '../src/lib'
+import { checkLimits, setLogger, validateOptions } from '../src/lib'
 import { createFiles, createFolder } from './helpers'
 
 // Small limits keep these tests fast, and independent of changes to the real ones
@@ -555,6 +555,18 @@ describe('finding the build', () => {
 		expect(await checkLimits({ worker })).toMatchObject({ folder: undefined, ok: true, worker })
 	})
 
+	it('should not look for a folder if it is false', async () => {
+		const root = await createFolder({ 'dist/index.html': 1, 'out/a.js': 1 })
+		useWorkingDirectory(root)
+		const worker = path.join(root, 'out')
+		expect(await checkLimits({ folder: false, worker })).toMatchObject({
+			fileCount: 0,
+			folder: undefined,
+			worker,
+		})
+		await expect(checkLimits({ folder: false })).rejects.toThrow('nothing to check')
+	})
+
 	it('should fail if there is nothing to check', async () => {
 		const root = await createFolder({ 'file.txt': 1 })
 		await mkdir(path.join(root, 'empty'))
@@ -579,5 +591,30 @@ describe('finding the build', () => {
 		await expect(checkLimits({ folder, provider: 'netlify', worker: folder })).rejects.toThrow(
 			'Netlify has no limit on the size of a Worker',
 		)
+	})
+})
+
+describe('validateOptions', () => {
+	it('should accept valid options without a build', () => {
+		useWorkingDirectory('/missing')
+		expect(() => {
+			validateOptions({})
+			validateOptions({ folder: 'missing', provider: 'netlify', tier: 'pro', warn: false })
+		}).not.toThrow()
+	})
+
+	it('should reject options that would fail later', () => {
+		expect(() => {
+			validateOptions({ provider: 'vercel', tier: 'paid' })
+		}).toThrow('Vercel has no "paid" tier. Use one of: free.')
+		expect(() => {
+			validateOptions({ warn: 0 })
+		}).toThrow('Invalid warning threshold "0"')
+		expect(() => {
+			validateOptions({ provider: 'vercel', warn: false })
+		}).toThrow('only a warning')
+		expect(() => {
+			validateOptions({ provider: 'netlify', worker: 'worker.js' })
+		}).toThrow('Netlify has no limit on the size of a Worker')
 	})
 })

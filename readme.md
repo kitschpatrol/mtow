@@ -237,19 +237,21 @@ mtow --json | jq -r '.checks[] | select(.limit == "fileSize") | . as $check | .u
 
 - `checkLimits(options)` checks a build and returns a `Report`. It throws an error if there's nothing to check or if an option is invalid, but not if the build is over a limit.
 - `formatReport(report)` turns a report into the text that the CLI prints.
+- `formatSummary(report)` turns a report into a single line, for logs.
+- `validateOptions(options)` throws an error if an option of `checkLimits` is invalid. It doesn't need a build, so you can call it before you start one.
 - `providers` has every known provider with its tiers, limits, and links to documentation.
 - `setLogger(logger)` sends log messages to your own logger.
 
 The options of `checkLimits` have the same names and defaults as the CLI's:
 
-| Option     | Type              | Default                | Description                                                                   |
-| ---------- | ----------------- | ---------------------- | ----------------------------------------------------------------------------- |
-| `folder`   | `string`          | `'dist'`               | Build folder to check. See [which folder it checks](#which-folder-it-checks). |
-| `provider` | `ProviderName`    | `'cloudflare-workers'` | Where the site is hosted.                                                     |
-| `tier`     | `TierName`        | `'free'`               | Hosting plan.                                                                 |
-| `warn`     | `number \| false` | `80`                   | Percentage of a limit to start warning at, or `false` for no warnings.        |
-| `strict`   | `boolean`         | `false`                | Count warnings as failures.                                                   |
-| `worker`   | `string`          |                        | File or folder with bundled Worker code.                                      |
+| Option     | Type              | Default                | Description                                                                                                      |
+| ---------- | ----------------- | ---------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| `folder`   | `string \| false` | `'dist'`               | Build folder to check, or `false` to only check `worker`. See [which folder it checks](#which-folder-it-checks). |
+| `provider` | `ProviderName`    | `'cloudflare-workers'` | Where the site is hosted.                                                                                        |
+| `tier`     | `TierName`        | `'free'`               | Hosting plan.                                                                                                    |
+| `warn`     | `number \| false` | `80`                   | Percentage of a limit to start warning at, or `false` for no warnings.                                           |
+| `strict`   | `boolean`         | `false`                | Count warnings as failures.                                                                                      |
+| `worker`   | `string`          |                        | File or folder with bundled Worker code.                                                                         |
 
 #### Examples
 
