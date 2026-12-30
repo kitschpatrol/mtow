@@ -14,7 +14,8 @@ export type Build = {
 const defaultFolder = 'dist'
 
 // Cloudflare's Build Output Specification, written by `cf build` and `@cloudflare/vite-plugin`
-const workersFolder = path.join('.cloudflare', 'output', 'v1', 'workers')
+const outputFolder = path.join('.cloudflare', 'output')
+const workersFolder = path.join('v1', 'workers')
 const defaultWorker = 'default'
 const workerConfigFile = 'worker.config.json'
 
@@ -61,11 +62,21 @@ async function warnAboutOtherWorkers(folder: string): Promise<void> {
 	}
 }
 
+/** Find the folder of the default Worker in Cloudflare's build output. */
+async function findDefaultWorker(folder: string): Promise<string | undefined> {
+	const workerFolder = path.join(folder, workersFolder, defaultWorker)
+	if ((await getType(path.join(workerFolder, workerConfigFile))) === undefined) {
+		return undefined
+	}
+
+	await warnAboutOtherWorkers(path.dirname(workerFolder))
+	return workerFolder
+}
+
 async function findDefaultFolder(provider: ProviderName): Promise<string | undefined> {
 	if (provider === 'cloudflare-workers') {
-		const workerFolder = path.resolve(workersFolder, defaultWorker)
-		if ((await getType(workerFolder)) === 'folder') {
-			await warnAboutOtherWorkers(path.dirname(workerFolder))
+		const workerFolder = await findDefaultWorker(path.resolve(outputFolder))
+		if (workerFolder !== undefined) {
 			return workerFolder
 		}
 	}
@@ -75,15 +86,24 @@ async function findDefaultFolder(provider: ProviderName): Promise<string | undef
 }
 
 async function resolveFolder(folder: string): Promise<string> {
+	// An empty path would resolve to the current directory
+	if (folder === '') {
+		throw new Error('The path of the build folder is empty.')
+	}
+
 	const resolvedFolder = path.resolve(folder)
 	if ((await getType(resolvedFolder)) !== 'folder') {
 		throw new Error(`No folder at ${resolvedFolder}`)
 	}
 
-	return resolvedFolder
+	return (await findDefaultWorker(resolvedFolder)) ?? resolvedFolder
 }
 
 async function resolveWorker(worker: string): Promise<string> {
+	if (worker === '') {
+		throw new Error('The path of the Worker is empty.')
+	}
+
 	const resolvedWorker = path.resolve(worker)
 	if ((await getType(resolvedWorker)) === undefined) {
 		throw new Error(`No Worker at ${resolvedWorker}`)
@@ -96,7 +116,8 @@ async function resolveWorker(worker: string): Promise<string> {
  * Find the files to check.
  *
  * @param provider - Decides where to look if there's no folder
- * @param folder - Build folder, or a Worker's folder in `.cloudflare/output`
+ * @param folder - Build folder, `.cloudflare/output`, or a Worker's folder in
+ *   it
  * @param worker - Bundled Worker code from somewhere else
  * @throws {Error} If there's nothing to check
  */
@@ -111,7 +132,12 @@ export async function findBuild(
 
 	if (resolvedFolder !== undefined) {
 		const build = await openFolder(resolvedFolder)
-		return { ...build, worker: resolvedWorker ?? build.worker }
+		const codePath = resolvedWorker ?? build.worker
+		if (codePath === undefined && build.folder === undefined) {
+			throw new Error(`No "assets" or "bundle" folder in ${resolvedFolder}`)
+		}
+
+		return { folder: build.folder, worker: codePath }
 	}
 
 	if (resolvedWorker !== undefined) {

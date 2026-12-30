@@ -45,13 +45,43 @@ describe('scanFolder', () => {
 		expect(await scan(root, ['.*', '!.well-known'])).toEqual({ '.well-known/security.txt': 1 })
 	})
 
-	it('should follow links to files, but not to folders', async () => {
-		const target = await createFolder({ 'large.bin': 500 })
+	it('should follow links to files and folders', async () => {
+		const target = await createFolder({ 'large.bin': 500, 'nested/a.txt': 2 })
 		const root = await createFolder({ 'page.html': 1 })
 		await symlink(path.join(target, 'large.bin'), path.join(root, 'link.bin'))
-		await symlink(target, path.join(root, 'folder'))
-		await symlink(root, path.join(root, 'loop'))
-		expect(await scan(root)).toEqual({ 'link.bin': 500, 'page.html': 1 })
+		await symlink(target, path.join(root, 'first'))
+		await symlink(target, path.join(root, 'second'))
+		await symlink(target, path.join(root, 'ignored'))
+		expect(await scan(root, ['ignored/'])).toEqual({
+			'first/large.bin': 500,
+			'first/nested/a.txt': 2,
+			'link.bin': 500,
+			'page.html': 1,
+			'second/large.bin': 500,
+			'second/nested/a.txt': 2,
+		})
+	})
+
+	it('should stop at links that loop, with a warning', async () => {
+		const warn = vi.fn<(...data: unknown[]) => void>()
+		setLogger({ ...console, warn })
+		const root = await createFolder({ 'a/b/c.txt': 1 })
+		const other = await createFolder({ 'd.txt': 1 })
+		await symlink(root, path.join(root, 'a/b/root'))
+		await symlink(path.join(root, 'a'), path.join(root, 'a/b/parent'))
+		await symlink(other, path.join(root, 'other'))
+		await symlink(root, path.join(other, 'back'))
+		expect(await scan(root)).toEqual({ 'a/b/c.txt': 1, 'other/d.txt': 1 })
+		expect(warn).toHaveBeenCalledTimes(3)
+	})
+
+	it('should scan a folder that is a link itself', async () => {
+		const target = await createFolder({ 'a/b.txt': 1 })
+		const root = await createFolder()
+		await symlink(target, path.join(target, 'a/loop'))
+		await symlink(target, path.join(root, 'dist'))
+		setLogger({ ...console, warn: vi.fn<(...data: unknown[]) => void>() })
+		expect(await scan(path.join(root, 'dist'))).toEqual({ 'a/b.txt': 1 })
 	})
 
 	it('should skip broken links with a warning', async () => {

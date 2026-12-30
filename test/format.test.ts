@@ -16,6 +16,12 @@ vi.mock('../src/lib/limits.json', () => ({
 			name: 'Cloudflare Workers',
 			tiers: { free: 'Free' },
 		},
+		'gitlab-pages': {
+			countsFolders: true,
+			limits: { fileCount: { max: 200_000, source: 'https://example.com/files' } },
+			name: 'GitLab Pages',
+			tiers: { free: 'Free' },
+		},
 		netlify: {
 			limits: { fileSize: { max: '100 MB', source: 'https://example.com/size' } },
 			name: 'Netlify',
@@ -85,6 +91,20 @@ describe('formatReport', () => {
 		])
 	})
 
+	it('should show the difference if rounding hides it', () => {
+		const fileSize: Check = {
+			actual: 25 * mebibyte + 100,
+			limit: 'fileSize',
+			max: 25 * mebibyte,
+			source: 'https://example.com/files',
+			status: 'fail',
+			usage: [],
+		}
+		expect(format({ checks: [fileSize], ok: false })).toContain(
+			'✗ Largest file  25 MiB of 25 MiB (100 B over)',
+		)
+	})
+
 	it('should say how many files it leaves out', () => {
 		const usage = Array.from({ length: 1012 }, (_, i) => ({
 			path: `${i}.bin`,
@@ -151,12 +171,16 @@ describe('formatReport', () => {
 		expect(lines).toContain('✓ Largest file  1.5 MB of 100 MB (1%)')
 	})
 
+	it('should say if folders count as files', () => {
+		expect(format({ checks: [{ ...files, max: 200_000 }], provider: 'gitlab-pages' })).toContain(
+			'✓ Files and folders  1,234 of 200,000 (0%)',
+		)
+	})
+
 	it('should show folders and Workers outside the working directory in full', () => {
 		const folder = path.resolve('..', 'elsewhere')
 		expect(format({ folder })[1]).toBe(`1,234 files, 3 MiB in ${folder}`)
 		expect(format({ folder: process.cwd() })[1]).toBe('1,234 files, 3 MiB in .')
-		expect(format({ folder: undefined, worker: path.resolve('out/index.js') })[1]).toBe(
-			'Worker in out/index.js',
-		)
+		expect(format({ folder: undefined, worker: path.resolve('out') })[1]).toBe('Worker in out')
 	})
 })

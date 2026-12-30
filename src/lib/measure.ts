@@ -56,6 +56,34 @@ function measureTotal(usage: Usage[]): Measurement {
 	return { actual, findUsage: () => sortUsage(usage).slice(0, maxContributors) }
 }
 
+/**
+ * Measure the number of files, and find the folders that have the most of them.
+ * Folders include their subfolders, since a site often has a folder per page.
+ */
+function measureFileCount(folderCounts: Usage[]): Measurement {
+	const { actual } = measureTotal(folderCounts)
+
+	return {
+		actual,
+		findUsage() {
+			const totals = new Map<string, number>()
+			for (const { path: folder, value } of folderCounts) {
+				for (let parent = folder; parent !== '.'; parent = path.posix.dirname(parent)) {
+					totals.set(parent, (totals.get(parent) ?? 0) + value)
+				}
+			}
+
+			// Leave out folders with less than 1% of the files
+			const usage = Array.from(totals, ([folder, value]) => ({ path: folder, value })).filter(
+				({ value }) => value * 100 >= actual,
+			)
+			return usage.length === 0
+				? [{ path: '.', value: actual }]
+				: sortUsage(usage).slice(0, maxContributors)
+		},
+	}
+}
+
 /** Measure the number of rules in a file, and find the first one over the limit. */
 function measureRules(file: string, rules: RuleLine[]): Measurement {
 	return {
@@ -73,11 +101,21 @@ function measureSizes(files: ScannedFile[]): Usage[] {
 	return files.map((file) => ({ path: file.path, value: file.size }))
 }
 
-function countByFolder(files: ScannedFile[]): Usage[] {
+/** Count what's directly in each folder, optionally with its subfolders. */
+function countByFolder(files: ScannedFile[], countsFolders: boolean): Usage[] {
 	const counts = new Map<string, number>()
-	for (const file of files) {
-		const folder = path.posix.dirname(file.path)
+	const count = (entry: string): void => {
+		const folder = path.posix.dirname(entry)
+		const isNewFolder = !counts.has(folder)
 		counts.set(folder, (counts.get(folder) ?? 0) + 1)
+
+		if (countsFolders && isNewFolder && folder !== '.') {
+			count(folder)
+		}
+	}
+
+	for (const file of files) {
+		count(file.path)
 	}
 
 	return Array.from(counts, ([folder, value]) => ({ path: folder, value }))
@@ -87,7 +125,12 @@ async function readIfExists(file: string): Promise<string | undefined> {
 	try {
 		return await readFile(file, 'utf8')
 	} catch (error) {
-		if (error instanceof Error && 'code' in error && error.code === 'ENOENT') {
+		// A folder with the name of a configuration file has no special meaning
+		if (
+			error instanceof Error &&
+			'code' in error &&
+			(error.code === 'ENOENT' || error.code === 'EISDIR')
+		) {
 			return undefined
 		}
 
@@ -98,18 +141,18 @@ async function readIfExists(file: string): Promise<string | undefined> {
 /** Measure a folder of files the way a provider counts them. */
 export async function measureFolder(
 	folder: string,
-	{ ignore = [], ignoreFile }: Provider,
-): Promise<Measurements> {
+	{ countsFolders = false, ignore = [], ignoreFile }: Provider,
+): Promise<{ fileCount: number; measurements: Measurements }> {
 	const [headers, redirects, ignoreList] = await Promise.all([
 		readIfExists(path.join(folder, '_headers')),
 		readIfExists(path.join(folder, '_redirects')),
 		ignoreFile === undefined ? undefined : readIfExists(path.join(folder, ignoreFile)),
 	])
 	const files = await scanFolder(folder, [...ignore, ...(ignoreList?.split('\n') ?? [])])
-	const folderCounts = countByFolder(files)
+	const folderCounts = countByFolder(files, countsFolders)
 	const sizes = measureSizes(files)
 	const measurements: Measurements = {
-		fileCount: measureTotal(folderCounts),
+		fileCount: measureFileCount(folderCounts),
 		fileSize: measureEach(sizes),
 		folderFileCount: measureEach(folderCounts),
 		totalSize: measureTotal(sizes),
@@ -129,7 +172,7 @@ export async function measureFolder(
 		measurements.staticRedirects = measureRules('_redirects', staticRules)
 	}
 
-	return measurements
+	return { fileCount: files.length, measurements }
 }
 
 /**
@@ -138,10 +181,18 @@ export async function measureFolder(
  */
 export async function measureWorker(worker: string): Promise<Measurements> {
 	const stats = await stat(worker)
-	const files = stats.isDirectory()
-		? // Source maps are uploaded, but don't count
-			await scanFolder(worker, ['*.map'])
-		: [{ path: path.basename(worker), size: stats.size }]
+	if (!stats.isDirectory()) {
+		return { workerSize: measureTotal([{ path: path.basename(worker), value: stats.size }]) }
+	}
 
-	return { workerSize: measureTotal(measureSizes(files)) }
+	// Source maps have a limit of their own
+	const files = measureSizes(await scanFolder(worker))
+	const { code = [], sourceMaps } = Object.groupBy(files, (file) =>
+		file.path.endsWith('.map') ? 'sourceMaps' : 'code',
+	)
+
+	return {
+		workerSize: measureTotal(code),
+		...(sourceMaps !== undefined && { sourceMapSize: measureTotal(sourceMaps) }),
+	}
 }

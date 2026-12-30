@@ -19,6 +19,7 @@ export type LimitName =
 	| 'headerRules'
 	| 'redirectLength'
 	| 'redirectRules'
+	| 'sourceMapSize'
 	| 'staticRedirects'
 	| 'totalSize'
 	| 'workerSize'
@@ -28,8 +29,8 @@ export type LimitValue = number | string
 
 export type Limit = {
 	/**
-	 * Whether a deployment can still succeed over the limit. Going over is a
-	 * warning instead of a failure.
+	 * Whether the limit is only a recommendation, or doesn't apply to every way
+	 * of deploying. Going over is a warning instead of a failure.
 	 */
 	advisory?: boolean
 	/** Highest value the provider accepts, for all tiers or for each one. */
@@ -41,6 +42,8 @@ export type Limit = {
 }
 
 export type Provider = {
+	/** Whether folders count as files. */
+	countsFolders?: boolean
 	/** Files the provider doesn't count, in `.gitignore` syntax. */
 	ignore?: string[]
 	/** File in the build folder that lists more files to ignore. */

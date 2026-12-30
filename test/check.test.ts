@@ -25,6 +25,7 @@ vi.mock('../src/lib/limits.json', () => ({
 				headerLength: { max: 20, source: 'https://example.com/headers' },
 				headerRules: { max: 2, source: 'https://example.com/headers' },
 				redirectLength: { max: 20, source: 'https://example.com/redirects' },
+				sourceMapSize: { advisory: true, max: '1 KiB', source: 'https://example.com/maps' },
 				staticRedirects: { max: 2, source: 'https://example.com/redirects' },
 				workerSize: { max: '2 KiB', source: 'https://example.com/worker' },
 			},
@@ -34,6 +35,15 @@ vi.mock('../src/lib/limits.json', () => ({
 		'gitlab-pages': {
 			limits: { redirectRules: { max: 3, source: 'https://example.com/redirects' } },
 			name: 'GitLab Pages',
+			tiers: { free: 'Free' },
+		},
+		neocities: {
+			countsFolders: true,
+			limits: {
+				fileCount: { max: 5, source: 'https://example.com/files' },
+				folderFileCount: { max: 2, source: 'https://example.com/folder' },
+			},
+			name: 'Neocities',
 			tiers: { free: 'Free' },
 		},
 		netlify: {
@@ -139,13 +149,28 @@ describe('limits on the whole build', () => {
 		})
 	})
 
+	it('should count the files in subfolders when it lists folders', async () => {
+		const pages = Object.fromEntries(
+			Array.from({ length: 150 }, (_, i) => [`posts/${i}/index.html`, 1]),
+		)
+		const folder = await createFolder({ ...pages, 'drafts/a.html': 1, 'index.html': 1 })
+		const report = await checkLimits({ folder })
+		expect(getCheck(report, 'fileCount').usage).toEqual([{ path: 'posts', value: 150 }])
+	})
+
+	it('should list the build folder itself if there are no others', async () => {
+		const report = await checkLimits({ folder: await createFolder(createFiles(11)) })
+		expect(getCheck(report, 'fileCount').usage).toEqual([{ path: '.', value: 11 }])
+	})
+
 	it('should list no more than ten files for the total size', async () => {
 		const files = Object.fromEntries(Array.from({ length: 12 }, (_, i) => [`${i}/a.bin`, 200 + i]))
 		const report = await checkLimits({ folder: await createFolder(files), provider: 'netlify' })
 		const check = getCheck(report, 'totalSize')
 		expect(check).toMatchObject({ actual: 2466, status: 'fail' })
-		expect(check.usage).toHaveLength(10)
-		expect(check.usage[0]).toEqual({ path: '11/a.bin', value: 211 })
+		expect(check.usage.map(({ value }) => value)).toEqual([
+			211, 210, 209, 208, 207, 206, 205, 204, 203, 202,
+		])
 	})
 
 	it('should count the files in each folder separately', async () => {
@@ -159,6 +184,27 @@ describe('limits on the whole build', () => {
 			status: 'fail',
 			usage: [{ path: 'a/b', value: 4 }],
 		})
+	})
+})
+
+describe('folders that count as files', () => {
+	it('should count each folder once, in the folder that contains it', async () => {
+		const folder = await createFolder({
+			...createFiles(2, 'posts/a/'),
+			'index.html': 1,
+			'posts/b/c/index.html': 1,
+		})
+		const report = await checkLimits({ folder, provider: 'neocities' })
+		expect(report.fileCount).toBe(4)
+		// Four files, and the folders posts, posts/a, posts/b, and posts/b/c
+		expect(getCheck(report, 'fileCount')).toMatchObject({ actual: 8, status: 'fail' })
+		expect(getCheck(report, 'folderFileCount')).toMatchObject({ actual: 2, status: 'warn' })
+	})
+
+	it('should only count files for other providers', async () => {
+		const folder = await createFolder({ 'a/b/c/index.html': 1 })
+		const report = await checkLimits({ folder })
+		expect(getCheck(report, 'fileCount').actual).toBe(1)
 	})
 })
 
@@ -213,6 +259,17 @@ describe('rule files', () => {
 			status: 'fail',
 			usage: [{ line: 5, path: '_redirects', value: 4 }],
 		})
+	})
+
+	it('should allow folders with the names of rule files', async () => {
+		const folder = await createFolder({
+			'.assetsignore/a.txt': 1,
+			'_headers/index.html': 1,
+			'_redirects/index.html': 1,
+		})
+		const report = await checkLimits({ folder, provider: 'cloudflare-pages' })
+		expect(report).toMatchObject({ fileCount: 3, ok: true })
+		await expect(checkLimits({ folder })).rejects.toThrow(`No files to deploy in ${folder}`)
 	})
 
 	it('should list lines that are too long', async () => {
@@ -303,7 +360,7 @@ describe('providers and tiers', () => {
 		const folder = await createFolder({ 'a.bin': 1 })
 		// @ts-expect-error - Testing invalid input
 		await expect(checkLimits({ folder, provider: 'toString' })).rejects.toThrow(
-			'Unknown provider "toString". Use one of: cloudflare-pages, cloudflare-workers, gitlab-pages, netlify, vercel.',
+			'Unknown provider "toString". Use one of: cloudflare-pages, cloudflare-workers, gitlab-pages, neocities, netlify, vercel.',
 		)
 		await expect(checkLimits({ folder, tier: 'pro' })).rejects.toThrow(
 			'Cloudflare Workers has no "pro" tier. Use one of: free, paid.',
@@ -338,6 +395,7 @@ describe('finding the build', () => {
 			status: 'fail',
 			usage: [{ path: 'index.js', value: 3000 }],
 		})
+		expect(getCheck(report, 'sourceMapSize')).toMatchObject({ actual: 9000, status: 'warn' })
 		expect(await checkLimits({ provider: 'cloudflare-pages' })).toMatchObject({
 			folder: path.join(root, 'dist'),
 			worker: undefined,
@@ -359,16 +417,62 @@ describe('finding the build', () => {
 		const warn = vi.fn<(...data: unknown[]) => void>()
 		setLogger({ ...console, warn })
 		const root = await createFolder({
+			[`${workerFolder}/../.DS_Store`]: 1,
 			[`${workerFolder}/../api/bundle/index.js`]: 1,
 			[`${workerFolder}/../api/worker.config.json`]: '{}',
+			[`${workerFolder}/../docs/assets/index.html`]: 1,
+			[`${workerFolder}/../docs/worker.config.json`]: '{}',
 			[`${workerFolder}/../prerender/worker.config.json`]: '{}',
 			[`${workerFolder}/assets/index.html`]: 1,
 			[`${workerFolder}/worker.config.json`]: '{}',
 		})
 		useWorkingDirectory(root)
 		await checkLimits()
-		expect(warn).toHaveBeenCalledOnce()
-		expect(warn.mock.calls.flat().join(' ')).toContain('"api"')
+		const messages = warn.mock.calls.flat().join('\n')
+		expect(warn).toHaveBeenCalledTimes(2)
+		expect(messages).toContain('"api"')
+		expect(messages).toContain('"docs"')
+	})
+
+	it('should open Cloudflare build output that is passed as the folder', async () => {
+		const root = await createFolder({
+			[`${workerFolder}/../api/assets/index.html`]: 1,
+			[`${workerFolder}/../api/bundle/index.js`]: 2,
+			[`${workerFolder}/../api/worker.config.json`]: '{}',
+			[`${workerFolder}/assets/index.html`]: 1,
+			[`${workerFolder}/bundle/index.js`]: 1,
+			[`${workerFolder}/worker.config.json`]: '{}',
+			'other/index.js': 3,
+		})
+		setLogger({ ...console, warn: vi.fn<(...data: unknown[]) => void>() })
+
+		const folder = path.join(root, workerFolder, '..', 'api')
+		expect(await checkLimits({ folder })).toMatchObject({
+			folder: path.join(folder, 'assets'),
+			worker: path.join(folder, 'bundle'),
+		})
+		const worker = path.join(root, 'other')
+		expect(await checkLimits({ folder, worker })).toMatchObject({
+			folder: path.join(folder, 'assets'),
+			worker,
+		})
+		expect(await checkLimits({ folder: path.join(root, '.cloudflare/output') })).toMatchObject({
+			folder: path.join(root, workerFolder, 'assets'),
+			worker: path.join(root, workerFolder, 'bundle'),
+		})
+	})
+
+	it('should fail if a Worker has nothing to deploy', async () => {
+		const root = await createFolder({ [`${workerFolder}/worker.config.json`]: '{}' })
+		useWorkingDirectory(root)
+		await expect(checkLimits()).rejects.toThrow(
+			`No "assets" or "bundle" folder in ${path.join(root, workerFolder)}`,
+		)
+	})
+
+	it('should reject empty paths', async () => {
+		await expect(checkLimits({ folder: '' })).rejects.toThrow('path of the build folder is empty')
+		await expect(checkLimits({ worker: '' })).rejects.toThrow('path of the Worker is empty')
 	})
 
 	it('should measure a Worker file or folder from somewhere else', async () => {

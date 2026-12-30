@@ -14,7 +14,7 @@ const limitEntries: Array<[string, string, Limit, Provider]> = providerEntries.f
 		]),
 )
 
-const sizeLimits = new Set(['fileSize', 'totalSize', 'workerSize'])
+const sizeLimits = new Set(['fileSize', 'sourceMapSize', 'totalSize', 'workerSize'])
 const countLimits = new Set([
 	'dynamicRedirects',
 	'fileCount',
@@ -25,6 +25,8 @@ const countLimits = new Set([
 	'redirectRules',
 	'staticRedirects',
 ])
+const providerKeys = ['countsFolders', 'ignore', 'ignoreFile', 'limits', 'name', 'tiers']
+const limitKeys = ['advisory', 'max', 'note', 'source']
 
 function getValues({ max }: Limit): Array<number | string> {
 	return typeof max === 'object' ? Object.values(max) : [max]
@@ -34,6 +36,14 @@ describe('limits file', () => {
 	it.each(providerEntries)('should have a free tier and limits for %s', (_name, provider) => {
 		expect(Object.keys(provider.tiers)[0]).toBe('free')
 		expect(Object.keys(provider.limits)).not.toHaveLength(0)
+	})
+
+	// TypeScript doesn't report unknown keys in an imported JSON file
+	it.each(providerEntries)('should only use known keys for %s', (_name, provider) => {
+		expect(providerKeys).toEqual(expect.arrayContaining(Object.keys(provider)))
+		for (const limit of Object.values(provider.limits)) {
+			expect(limitKeys).toEqual(expect.arrayContaining(Object.keys(limit)))
+		}
 	})
 
 	it.each(limitEntries)(

@@ -21,6 +21,7 @@
 			},
 			"headerRules": {
 				"max": 100,
+				"note": "Cloudflare ignores the rules over the limit, but still deploys the site.",
 				"source": "https://developers.cloudflare.com/workers/platform/limits/#static-assets"
 			},
 			"headerLength": {
@@ -29,20 +30,29 @@
 			},
 			"staticRedirects": {
 				"max": 2000,
+				"note": "Cloudflare ignores the rules over the limit, but still deploys the site.",
 				"source": "https://developers.cloudflare.com/workers/platform/limits/#static-assets"
 			},
 			"dynamicRedirects": {
 				"max": 100,
+				"note": "Cloudflare ignores the rules over the limit, but still deploys the site.",
 				"source": "https://developers.cloudflare.com/workers/platform/limits/#static-assets"
 			},
 			"redirectLength": {
 				"max": 1000,
+				"note": "Cloudflare's open source parser accepts up to 2,000 characters.",
 				"source": "https://developers.cloudflare.com/workers/platform/limits/#static-assets"
 			},
 			"workerSize": {
 				"max": "64 MiB",
 				"note": "Measured before compression, without source maps. There is no longer a compressed size limit.",
 				"source": "https://developers.cloudflare.com/workers/platform/limits/#worker-size"
+			},
+			"sourceMapSize": {
+				"max": "60 MiB",
+				"advisory": true,
+				"note": "Only applies if source maps are uploaded. There is also a limit of 15 MiB after compression.",
+				"source": "https://developers.cloudflare.com/workers/observability/source-maps/#limits"
 			}
 		}
 	},
@@ -69,7 +79,7 @@
 					"free": 20000,
 					"paid": 100000
 				},
-				"note": "The paid limit needs a Cloudflare Pro, Business, or Enterprise plan, not the Workers Paid plan. The project must also set PAGES_WRANGLER_MAJOR_VERSION=4.",
+				"note": "The paid limit needs a Cloudflare Pro, Business, or Enterprise plan, not the Workers Paid plan. The project must also set PAGES_WRANGLER_MAJOR_VERSION=4, and deployments from the command line need Wrangler 4.64.0 or newer.",
 				"source": "https://developers.cloudflare.com/pages/platform/limits/#files"
 			},
 			"fileSize": {
@@ -78,6 +88,7 @@
 			},
 			"headerRules": {
 				"max": 100,
+				"note": "Cloudflare ignores the rules over the limit, but still deploys the site.",
 				"source": "https://developers.cloudflare.com/pages/platform/limits/#headers"
 			},
 			"headerLength": {
@@ -86,14 +97,17 @@
 			},
 			"staticRedirects": {
 				"max": 2000,
+				"note": "Cloudflare ignores the rules over the limit, but still deploys the site.",
 				"source": "https://developers.cloudflare.com/pages/platform/limits/#redirects"
 			},
 			"dynamicRedirects": {
 				"max": 100,
+				"note": "Cloudflare ignores the rules over the limit, but still deploys the site.",
 				"source": "https://developers.cloudflare.com/pages/platform/limits/#redirects"
 			},
 			"redirectLength": {
 				"max": 1000,
+				"note": "Cloudflare's open source parser accepts up to 2,000 characters.",
 				"source": "https://developers.cloudflare.com/pages/platform/limits/#redirects"
 			}
 		}
@@ -106,11 +120,12 @@
 			"pro": "Pro",
 			"enterprise": "Enterprise"
 		},
+		"countsFolders": true,
 		"ignore": [".*", "!.well-known", "__MACOSX*", "_headers", "_redirects"],
 		"limits": {
 			"folderFileCount": {
 				"max": 54000,
-				"note": "There is no limit on the number of files in the whole deployment. Subfolders may count as files.",
+				"note": "Netlify counts subfolders as files. There is no limit on the number of files in the whole deployment.",
 				"source": "https://docs.netlify.com/deploy/deploy-overview/#how-atomic-deploys-work"
 			},
 			"fileSize": {
@@ -118,6 +133,12 @@
 				"advisory": true,
 				"note": "Larger files \"may fail to upload\", according to the documentation.",
 				"source": "https://docs.netlify.com/build/configure-builds/troubleshooting-tips/#large-files-or-sites"
+			},
+			"redirectRules": {
+				"max": 10000,
+				"advisory": true,
+				"note": "A recommendation. The deployment fails if the processed rules are too large, but Netlify doesn't say how large that is.",
+				"source": "https://docs.netlify.com/manage/routing/redirects/overview/"
 			}
 		}
 	},
@@ -133,7 +154,7 @@
 		"limits": {
 			"totalSize": {
 				"max": "1 GiB",
-				"note": "Documented as 1 GB. The deploy-pages action defines it as 1,073,741,824 bytes.",
+				"note": "Documented as 1 GB, which the deploy-pages action defines as 1,073,741,824 bytes. The action only warns about larger sites, but their deployments often fail.",
 				"source": "https://docs.github.com/en/pages/getting-started-with-github-pages/github-pages-limits#usage-limits"
 			},
 			"fileSize": {
@@ -151,6 +172,7 @@
 			"premium": "Premium",
 			"ultimate": "Ultimate"
 		},
+		"countsFolders": true,
 		"limits": {
 			"totalSize": {
 				"max": "1 GiB",
@@ -159,7 +181,7 @@
 			},
 			"fileCount": {
 				"max": 200000,
-				"note": "GitLab also counts folders and links.",
+				"note": "GitLab counts folders as files.",
 				"source": "https://docs.gitlab.com/administration/instance_limits/#number-of-files-per-gitlab-pages-website"
 			},
 			"redirectRules": {
@@ -176,14 +198,38 @@
 			"pro": "Pro",
 			"enterprise": "Enterprise"
 		},
-		"ignore": [".cache", ".DS_Store", ".git", ".vercel", "node_modules"],
+		"ignore": [
+			".cache",
+			".DS_Store",
+			".git",
+			".next",
+			".pnp*",
+			".venv",
+			".vercel",
+			"**/.yarn/cache",
+			"__pycache__",
+			"node_modules",
+			"venv"
+		],
 		"ignoreFile": ".vercelignore",
 		"limits": {
 			"fileCount": {
-				"max": 15000,
+				"max": {
+					"free": 5000,
+					"pro": 15000,
+					"enterprise": 15000
+				},
 				"advisory": true,
-				"note": "Only applies to deployments from the command line, and not with --archive=tgz.",
+				"note": "A deployment can have 15,000 files on every plan, but Hobby only allows uploading 5,000 new files per day. Both only apply to deployments from the command line, and not with --archive=tgz.",
 				"source": "https://vercel.com/docs/limits#files"
+			},
+			"fileSize": {
+				"max": {
+					"free": "100 MB"
+				},
+				"advisory": true,
+				"note": "Documented as a limit on the total size, but Vercel seems to compare it to each file. Only applies to deployments from the command line.",
+				"source": "https://vercel.com/docs/limits#static-file-uploads"
 			},
 			"totalSize": {
 				"max": {
@@ -191,7 +237,7 @@
 					"pro": "1 GB"
 				},
 				"advisory": true,
-				"note": "Only applies to deployments from the command line. In practice, Vercel seems to compare it to each file.",
+				"note": "Only applies to deployments from the command line.",
 				"source": "https://vercel.com/docs/limits#static-file-uploads"
 			}
 		}
@@ -202,18 +248,25 @@
 			"free": "Spark",
 			"blaze": "Blaze"
 		},
-		"ignore": ["firebase.json", ".*", "node_modules", "firebase-debug.log", "firebase-debug.*.log"],
+		"ignore": [
+			"firebase.json",
+			".*",
+			"!.*/",
+			"/.firebase",
+			"node_modules",
+			"firebase-debug.log",
+			"firebase-debug.*.log"
+		],
 		"limits": {
 			"fileSize": {
 				"max": "2 GB",
-				"source": "https://firebase.google.com/docs/hosting/usage-quotas-pricing"
+				"source": "https://firebase.google.com/docs/hosting/usage-quotas-pricing#hosting-storage"
 			},
 			"totalSize": {
 				"max": {
 					"free": "10 GB"
 				},
-				"advisory": true,
-				"note": "Shared by every site and every release Firebase keeps for a project, so a smaller build can also go over.",
+				"note": "Shared by every site and release in a Firebase project, so a smaller build can also go over.",
 				"source": "https://firebase.google.com/docs/hosting/usage-quotas-pricing#storage-quota"
 			}
 		}
@@ -256,6 +309,7 @@
 			},
 			"fileCount": {
 				"max": 10000,
+				"note": "The documentation states this per build, for the files in the uploaded archive.",
 				"source": "https://docs.aws.amazon.com/amplify/latest/userguide/quotas-chapter.html"
 			},
 			"fileSize": {
@@ -274,6 +328,7 @@
 			"enterprise": "Enterprise"
 		},
 		"ignore": [".git", "node_modules"],
+		"ignoreFile": ".railwayignore",
 		"limits": {
 			"totalSize": {
 				"max": "1 GiB",
@@ -311,6 +366,7 @@
 			"free": "Free",
 			"supporter": "Supporter"
 		},
+		"countsFolders": true,
 		"ignore": [".git"],
 		"limits": {
 			"totalSize": {
@@ -325,7 +381,7 @@
 					"free": 15000,
 					"supporter": 100000
 				},
-				"note": "Only stated in the source code. Neocities also counts folders.",
+				"note": "Only stated in the source code. Neocities counts folders as files.",
 				"source": "https://github.com/neocities/neocities/blob/master/models/site.rb"
 			},
 			"fileSize": {

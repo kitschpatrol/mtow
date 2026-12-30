@@ -7,7 +7,7 @@ import { getLimits, providers } from './providers'
 
 export type CheckOptions = {
 	/**
-	 * Build folder to check, or a Worker's folder in `.cloudflare/output`.
+	 * Build folder to check, `.cloudflare/output`, or a Worker's folder in it.
 	 *
 	 * Defaults to `dist`. For Cloudflare Workers, the default Worker in
 	 * `.cloudflare/output` comes first if there is one.
@@ -34,7 +34,7 @@ export type CheckOptions = {
 	tier?: TierName | undefined
 	/**
 	 * Percentage of a limit to start warning at. False turns off all warnings,
-	 * and skips limits that providers don't strictly enforce.
+	 * and skips limits that are only recommendations or don't always apply.
 	 *
 	 * @default 80
 	 */
@@ -63,7 +63,8 @@ export type Check = {
 	 * What to look at if the check didn't pass, highest value first.
 	 *
 	 * This is every file or line close to or over a limit of its own. For limits
-	 * on the whole build, it's the ten files or folders that use the most.
+	 * on the whole build, it's up to ten files or folders that use the most.
+	 * Folders include their subfolders.
 	 */
 	usage: Usage[]
 }
@@ -144,13 +145,15 @@ export async function checkLimits(options: CheckOptions = {}): Promise<Report> {
 	const build = await findBuild(provider, folder, worker)
 	log.debug(`Checking ${[build.folder, build.worker].filter(Boolean).join(' and ')}`)
 
-	const measurements = {
-		...(build.folder !== undefined && (await measureFolder(build.folder, providers[provider]))),
-		...(build.worker !== undefined && (await measureWorker(build.worker))),
+	const site =
+		build.folder === undefined ? undefined : await measureFolder(build.folder, providers[provider])
+	if (site?.fileCount === 0 && build.worker === undefined) {
+		throw new Error(`No files to deploy in ${build.folder}`)
 	}
-	const fileCount = measurements.fileCount?.actual ?? 0
-	if (fileCount === 0 && build.worker === undefined) {
-		throw new Error(`No files to deploy in ${build.folder ?? folder}`)
+
+	const measurements = {
+		...site?.measurements,
+		...(build.worker !== undefined && (await measureWorker(build.worker))),
 	}
 
 	const checks = limits.flatMap((limit): Check[] => {
@@ -169,7 +172,7 @@ export async function checkLimits(options: CheckOptions = {}): Promise<Report> {
 
 	return {
 		checks,
-		fileCount,
+		fileCount: site?.fileCount ?? 0,
 		folder: build.folder,
 		ok: checks.every(({ status }) => status === 'pass' || (status === 'warn' && !strict)),
 		provider,

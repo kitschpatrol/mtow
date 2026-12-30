@@ -15,6 +15,7 @@ const limitLabels: Record<LimitName, string> = {
 	headerRules: 'Header rules',
 	redirectLength: 'Longest redirect',
 	redirectRules: 'Redirects',
+	sourceMapSize: 'Source maps',
 	staticRedirects: 'Static redirects',
 	totalSize: 'Total size',
 	workerSize: 'Worker size',
@@ -60,15 +61,21 @@ function formatUsage({ limit, max, usage }: Check, format: (value: number) => st
 		: lines
 }
 
-function formatCheck(check: Check, limit: ResolvedLimit | undefined, labelWidth: number): string[] {
+function formatCheck(check: Check, limit: ResolvedLimit | undefined, label: string): string[] {
 	const { color, symbol } = statusStyles[check.status]
 	const format = (value: number): string =>
 		limit?.isSize ? formatSize(value, limit.isBinary) : formatCount(value)
-	const percentage = Math.floor((check.actual / check.max) * 100)
-	const summary = `${format(check.actual)} of ${format(check.max)} (${percentage}%)`
+	const actual = format(check.actual)
+	const max = format(check.max)
+	// Rounding can hide a small difference, so spell it out
+	const comparison =
+		actual === max && check.actual > check.max
+			? `${format(check.actual - check.max)} over`
+			: `${Math.floor((check.actual / check.max) * 100)}%`
+	const summary = `${actual} of ${max} (${comparison})`
 
 	return [
-		`${styleText(color, symbol)} ${limitLabels[check.limit].padEnd(labelWidth)}  ${check.status === 'pass' ? summary : styleText(color, summary)}`,
+		`${styleText(color, symbol)} ${label}  ${check.status === 'pass' ? summary : styleText(color, summary)}`,
 		...formatUsage(check, format),
 	]
 }
@@ -104,12 +111,13 @@ function formatSummary({ checks, ok }: Report): string {
  * terminal doesn't support them.
  */
 export function formatReport(report: Report): string {
-	const { name, tiers } = providers[report.provider]
+	const { countsFolders, name, tiers } = providers[report.provider]
+	const labels = countsFolders ? { ...limitLabels, fileCount: 'Files and folders' } : limitLabels
 	const limits = new Map(
 		getLimits(report.provider, report.tier).map((limit) => [limit.name, limit]),
 	)
 	const isBinary = limits.values().find(({ isSize }) => isSize)?.isBinary
-	const labelWidth = Math.max(...report.checks.map(({ limit }) => limitLabels[limit].length))
+	const labelWidth = Math.max(...report.checks.map(({ limit }) => labels[limit].length))
 	const sources = new Set(
 		report.checks.filter(({ status }) => status !== 'pass').map(({ source }) => source),
 	)
@@ -123,7 +131,9 @@ export function formatReport(report: Report): string {
 				]),
 		...(report.worker === undefined ? [] : [`Worker in ${formatPath(report.worker)}`]),
 		'',
-		...report.checks.flatMap((check) => formatCheck(check, limits.get(check.limit), labelWidth)),
+		...report.checks.flatMap((check) =>
+			formatCheck(check, limits.get(check.limit), labels[check.limit].padEnd(labelWidth)),
+		),
 		'',
 		formatSummary(report),
 		...Array.from(sources, (source) => `See ${source}`),

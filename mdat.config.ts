@@ -12,6 +12,7 @@ const otherLimits: Partial<Record<LimitName, string>> = {
 	headerRules: 'header rules',
 	redirectLength: 'characters per redirect',
 	redirectRules: 'redirects',
+	sourceMapSize: 'of source maps',
 	staticRedirects: 'static redirects',
 	workerSize: 'of Worker code',
 }

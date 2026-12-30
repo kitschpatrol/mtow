@@ -8,6 +8,7 @@ export default cspellConfig({
 		'mebibyte',
 		'mtow',
 		'neocities',
+		'railwayignore',
 		'surgeignore',
 		'vercelignore',
 	],

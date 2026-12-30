@@ -18,9 +18,9 @@ Each key is a provider's name on the command line, like `cloudflare-workers`. Th
 - `max` is one value if all tiers share it, or an object with a value per tier. Leave a tier out if its plan has no such limit.
 - Counts are numbers. Sizes are strings with a unit, like `"25 MiB"`.
 - `source` is the page that states the number, with an anchor to the closest heading.
-- `advisory: true` marks a limit that a deployment can exceed and still succeed. Going over it is a warning, not a failure.
+- `advisory: true` marks a limit that the provider only recommends, or that doesn't apply to every way of deploying. Going over it is a warning, not a failure. Don't add it to a limit that the documentation states as a maximum, even if the provider enforces it loosely or deploys the site without what's over it, like extra redirects.
 - `note` explains what the documentation leaves out, like a unit that turned out to be binary. Keep it to a sentence or two.
-- `ignore` and `ignoreFile` describe files the provider doesn't upload or count.
+- `ignore` and `ignoreFile` describe files the provider doesn't upload or count. `countsFolders` is for providers that count a folder as a file.
 
 ## Steps
 
@@ -32,7 +32,7 @@ Each key is a provider's name on the command line, like `cloudflare-workers`. Th
    - New limits that fit an existing `LimitName`
    - Pages that moved, and anchors that no longer exist
    - Products that were replaced or shut down
-4. Check the provider's changelog or its open source CLI when a page is vague about units, about which files count, or about what happens over the limit.
+4. Check the provider's changelog or its open source CLI when a page is vague about units, about which files count, or about what happens over the limit. Download anything you need outside the repository.
 5. Edit the file. Before you change a number, find the new one in the provider's own documentation or source code. If two official sources disagree, use the lower number and explain it in `note`.
 6. If anything changed, run `pnpm fix`, `pnpm lint`, and `pnpm test`, and fix what they report. `pnpm fix` also updates the table of limits in the readme. If a limit in the readme's text or in a test changed, update that too.
 7. Report what you did.

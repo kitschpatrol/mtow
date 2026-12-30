@@ -15,7 +15,10 @@ type ParsedLine = RuleLine & { text: string }
 
 const headerPathPattern = /^(?:\S+:\/\/|\/)/v
 const dynamicPathPattern = /\*|:[A-Za-z]/v
-const whitespacePattern = /\s/v
+const whitespacePattern = /\s+/v
+const trailingCommentPattern = /\s+#.*$/v
+const absoluteUrlPattern = /^https:\/{2,}[^\/]/v
+const queryPattern = /[?#].*$/v
 
 function parseLines(content: string): ParsedLine[] {
 	return content
@@ -46,6 +49,16 @@ export function parseHeaders(content: string): { lines: RuleLine[]; rules: RuleL
 }
 
 /**
+ * Get the source path of a redirect, or undefined if Cloudflare skips the line.
+ * It needs a source and a destination, and the source can't have a domain.
+ */
+function getRedirectSource(text: string): string | undefined {
+	const [source = '', ...rest] = text.replace(trailingCommentPattern, '').split(whitespacePattern)
+	const isValid = (rest.length === 1 || rest.length === 2) && !absoluteUrlPattern.test(source)
+	return isValid ? source.replace(queryPattern, '') : undefined
+}
+
+/**
  * Find the rules in a `_redirects` file.
  *
  * Rules with a splat or placeholder in their source path are dynamic. So is
@@ -58,14 +71,21 @@ export function parseRedirects(content: string): {
 	staticRules: RuleLine[]
 } {
 	const lines = parseLines(content)
-	const firstDynamic = lines.findIndex(({ text }) =>
-		dynamicPathPattern.test(text.split(whitespacePattern, 1)[0] ?? ''),
-	)
-	const staticCount = firstDynamic === -1 ? lines.length : firstDynamic
+	const dynamicRules: RuleLine[] = []
+	const staticRules: RuleLine[] = []
 
-	return {
-		dynamicRules: lines.slice(staticCount),
-		lines,
-		staticRules: lines.slice(0, staticCount),
+	for (const line of lines) {
+		const source = getRedirectSource(line.text)
+		if (source === undefined) {
+			continue
+		}
+
+		if (dynamicRules.length > 0 || dynamicPathPattern.test(source)) {
+			dynamicRules.push(line)
+		} else {
+			staticRules.push(line)
+		}
 	}
+
+	return { dynamicRules, lines, staticRules }
 }

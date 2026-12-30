@@ -1,6 +1,6 @@
 import type { Dirent } from 'node:fs'
 import ignore from 'ignore'
-import { readdir, stat } from 'node:fs/promises'
+import { readdir, realpath, stat } from 'node:fs/promises'
 import path from 'node:path'
 import { log } from './log'
 
@@ -14,8 +14,8 @@ export type ScannedFile = {
 /**
  * List every file in a folder with its size, in no particular order.
  *
- * Links to files count as the files they point to. Links to folders are
- * skipped, since they can loop.
+ * Links count as the files and folders they point to, since hosts and their
+ * tools upload them that way. A link to a folder that contains it is skipped.
  *
  * @param root - Folder to scan
  * @param ignorePatterns - Files to leave out, in `.gitignore` syntax
@@ -27,14 +27,20 @@ export async function scanFolder(
 	const files: ScannedFile[] = []
 	const ignored = ignore().add(ignorePatterns)
 
-	const visit = async (entry: Dirent, parentPath: string): Promise<void> => {
+	// Real paths of the folders that lead to an entry show whether a link loops
+	const visit = async (
+		entry: Dirent,
+		parentPath: string,
+		realParents: readonly string[],
+	): Promise<void> => {
 		const relativePath = `${parentPath}${entry.name}`
+		const absolutePath = path.join(root, relativePath)
 
 		if (entry.isDirectory()) {
-			if (!ignored.ignores(`${relativePath}/`)) {
-				await walk(`${relativePath}/`)
-			}
-
+			await walk(`${relativePath}/`, [
+				...realParents,
+				path.join(realParents.at(-1) ?? root, entry.name),
+			])
 			return
 		}
 
@@ -43,24 +49,42 @@ export async function scanFolder(
 		}
 
 		try {
-			const stats = await stat(path.join(root, relativePath))
+			const stats = await stat(absolutePath)
 			if (stats.isFile()) {
 				files.push({ path: relativePath, size: stats.size })
+				return
+			}
+
+			if (!stats.isDirectory()) {
+				return
 			}
 		} catch (error) {
 			if (!entry.isSymbolicLink()) {
 				throw error
 			}
 
-			log.warn(`Skipping broken link: ${path.join(root, relativePath)}`)
+			log.warn(`Skipping broken link: ${absolutePath}`)
+			return
 		}
+
+		const realFolder = await realpath(absolutePath)
+		if (realParents.includes(realFolder)) {
+			log.warn(`Skipping link to a folder that contains it: ${absolutePath}`)
+			return
+		}
+
+		await walk(`${relativePath}/`, [...realParents, realFolder])
 	}
 
-	const walk = async (relativePath: string): Promise<void> => {
+	const walk = async (relativePath: string, realFolders: readonly string[]): Promise<void> => {
+		if (relativePath !== '' && ignored.ignores(relativePath)) {
+			return
+		}
+
 		const entries = await readdir(path.join(root, relativePath), { withFileTypes: true })
-		await Promise.all(entries.map(async (entry) => visit(entry, relativePath)))
+		await Promise.all(entries.map(async (entry) => visit(entry, relativePath, realFolders)))
 	}
 
-	await walk('')
+	await walk('', [await realpath(root)])
 	return files
 }

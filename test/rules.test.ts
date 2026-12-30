@@ -47,9 +47,7 @@ describe('parseRedirects', () => {
 	})
 
 	it('should count placeholders as dynamic, but not ports', () => {
-		const { dynamicRules, staticRules } = parseRedirects(
-			'https://example.com:8080/a /b\n/movies/:title /m/:title',
-		)
+		const { dynamicRules, staticRules } = parseRedirects('/a:8080/b /b\n/movies/:title /m/:title')
 		expect(getLineNumbers(staticRules)).toEqual([1])
 		expect(getLineNumbers(dynamicRules)).toEqual([2])
 	})
@@ -58,6 +56,26 @@ describe('parseRedirects', () => {
 		const { dynamicRules, staticRules } = parseRedirects('/a /b\n/x/* /y\n/c /d\n/e /f')
 		expect(getLineNumbers(staticRules)).toEqual([1])
 		expect(getLineNumbers(dynamicRules)).toEqual([2, 3, 4])
+	})
+
+	it.each([
+		['a source with a domain', 'https://example.com/* /:splat 301'],
+		['too many parts', '/x/* /y 301! Country=us'],
+		['no destination', '/x/*'],
+		['no destination before a comment', '/x/* # Comment'],
+	])('should not count a line with %s', (_reason, line) => {
+		const { dynamicRules, lines, staticRules } = parseRedirects(`${line}\n/a /b`)
+		expect(getLineNumbers(staticRules)).toEqual([2])
+		expect(dynamicRules).toEqual([])
+		expect(getLineNumbers(lines)).toEqual([1, 2])
+	})
+
+	it('should only look for splats and placeholders in the path of the source', () => {
+		const { dynamicRules, staticRules } = parseRedirects(
+			'/s?q=* /t\n/a#:b /c\n/d /e/* 301\n/f   /g  302 # See /h/*',
+		)
+		expect(getLineNumbers(staticRules)).toEqual([1, 2, 3, 4])
+		expect(dynamicRules).toEqual([])
 	})
 
 	it('should handle an empty file', () => {

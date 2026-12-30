@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 
 import { log, setDefaultLogOptions } from 'lognow'
+import { isatty } from 'node:tty'
 import yargs from 'yargs'
 import { hideBin } from 'yargs/helpers'
 import type { ProviderName, TierName } from '../lib'
@@ -8,6 +9,13 @@ import { bin, version } from '../../package.json' with { type: 'json' }
 import { checkLimits, formatReport, providers, setLogger } from '../lib'
 
 setLogger(log)
+
+// Whatever reads the output can stop early, like `head` does
+process.stdout.on('error', (error: NodeJS.ErrnoException) => {
+	if (error.code !== 'EPIPE') {
+		throw error
+	}
+})
 
 const exitCodes = { error: 2, overLimit: 1 }
 
@@ -36,6 +44,8 @@ const yargsInstance = yargs(hideBin(process.argv))
 try {
 	await yargsInstance
 		.scriptName(cliCommandName)
+		// The last value wins, so options in a script can be overridden
+		.parserConfiguration({ 'duplicate-arguments-array': false })
 		.command(
 			'$0 [folder]',
 			"Check a build folder against your hosting provider's limits before you deploy.",
@@ -51,12 +61,14 @@ try {
 						choices: providerNames,
 						default: 'cloudflare-workers' as const,
 						description: 'Where the site is hosted',
+						requiresArg: true,
 					})
 					.option('tier', {
 						alias: 't',
 						choices: tierNames,
 						default: 'free' as const,
 						description: 'Hosting plan; each provider has its own, but all have `free`',
+						requiresArg: true,
 					})
 					.option('warn', {
 						coerce: parseWarn,
@@ -86,7 +98,11 @@ try {
 						type: 'boolean',
 					}),
 			async ({ folder, json, provider, strict, tier, verbose, warn, worker }) => {
-				setDefaultLogOptions({ verbose })
+				setDefaultLogOptions({
+					// The `isTTY` property is missing if it's not a terminal, which lognow takes as a yes
+					logToConsole: { colorize: isatty(process.stderr.fd) },
+					verbose,
+				})
 				const report = await checkLimits({ folder, provider, strict, tier, warn, worker })
 				const output = json
 					? JSON.stringify(report, undefined, process.stdout.isTTY ? 2 : undefined)

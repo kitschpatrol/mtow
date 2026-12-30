@@ -1,5 +1,8 @@
-import { execFile } from 'node:child_process'
+import { execFile, spawn } from 'node:child_process'
+import { once } from 'node:events'
+import { symlink } from 'node:fs/promises'
 import path from 'node:path'
+import { stripVTControlCharacters } from 'node:util'
 import { describe, expect, it } from 'vitest'
 import type { Report } from '../src/lib'
 import { createFolder } from './helpers'
@@ -11,7 +14,10 @@ type Result = { code: number; stderr: string; stdout: string }
 
 async function run(args: string[], cwd?: string): Promise<Result> {
 	return new Promise((resolve, reject) => {
-		execFile('node', [cliPath, ...args], { cwd }, (error, stdout, stderr) => {
+		// Messages and colors depend on the environment
+		// eslint-disable-next-line ts/naming-convention -- Names of environment variables
+		const env = { ...process.env, FORCE_COLOR: undefined, LC_ALL: 'en_US.UTF-8' }
+		execFile('node', [cliPath, ...args], { cwd, env }, (error, stdout, stderr) => {
 			if (error && typeof error.code !== 'number') {
 				reject(new Error(error.message))
 				return
@@ -76,6 +82,27 @@ describe('checks', () => {
 		])
 	})
 
+	it('should start warning at 80% of a limit', async () => {
+		const below = await createFolder({ 'dist/video.mp4': 20 * mebibyte - 1 })
+		const at = await createFolder({ 'dist/video.mp4': 20 * mebibyte })
+		const results = await Promise.all([run([], below), run([], at)])
+		expect(results.map(({ stdout }) => stdout.includes('1 warning.'))).toEqual([false, true])
+	})
+
+	it('should check the limits of the provider and tier', async () => {
+		const root = await createFolder({ 'dist/index.html': 1 })
+		const { code, stdout } = await run(['-p', 'netlify', '-t', 'pro'], root)
+		expect(code).toBe(0)
+		expect(stdout).toContain('Netlify (Pro)')
+	})
+
+	it('should use the last value of a repeated option', async () => {
+		const root = await createFolder({ 'dist/index.html': 1 })
+		const { code, stdout } = await run(['--tier', 'free', '--tier', 'paid'], root)
+		expect(code).toBe(0)
+		expect(stdout).toContain('Cloudflare Workers (Paid)')
+	})
+
 	it('should check a Worker', async () => {
 		const root = await createFolder({ 'dist/index.html': 1, 'out/index.js': 1000 })
 		const { code, stdout } = await run(['--worker', 'out'], root)
@@ -97,12 +124,45 @@ describe('checks', () => {
 			totalSize: 10,
 		})
 	})
+
+	it('should exit with 1 for a failure with --json', async () => {
+		const root = await createFolder({ 'dist/video.mp4': 26 * mebibyte })
+		const { code, stdout } = await run(['--json'], root)
+		expect(code).toBe(1)
+		expect(JSON.parse(stdout) as Report).toMatchObject({ ok: false })
+	})
+
+	it('should keep log messages out of the output', async () => {
+		const root = await createFolder({ 'dist/index.html': 1 })
+		await symlink(path.join(root, 'missing'), path.join(root, 'dist/broken'))
+		const { stderr, stdout } = await run(['--json', '--verbose'], root)
+		expect(JSON.parse(stdout) as Report).toMatchObject({ fileCount: 1, ok: true })
+		expect(stderr).toContain('Checking')
+		expect(stderr).toContain('Skipping broken link')
+		expect(stderr).toBe(stripVTControlCharacters(stderr))
+	})
+
+	it('should not mind if nothing reads the output', async () => {
+		const root = await createFolder({ 'dist/index.html': 1 })
+		const child = spawn('node', [cliPath], { cwd: root })
+		child.stdout.destroy()
+		let stderr = ''
+		child.stderr.setEncoding('utf8').on('data', (data: string) => {
+			stderr += data
+		})
+		const [code] = (await once(child, 'close')) as [number]
+		expect({ code, stderr }).toEqual({ code: 0, stderr: '' })
+	})
 })
 
 describe('errors', () => {
 	it.each([
 		[['missing'], 'No folder at'],
 		[[], 'No "dist" folder in'],
+		[[''], 'The path of the build folder is empty'],
+		[['--worker', ''], 'The path of the Worker is empty'],
+		[['--provider'], 'Not enough arguments following: provider'],
+		[['-t', '--strict'], 'Not enough arguments following: t'],
 		[['--provider', 'geocities'], 'Choices: '],
 		[['--provider', 'cloudflare-pages', '--worker', '.'], 'has no limit on the size of a Worker'],
 		[['--warn', 'lots'], 'Invalid --warn value "lots"'],
