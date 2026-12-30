@@ -1,5 +1,6 @@
 import { readFile, stat } from 'node:fs/promises'
 import path from 'node:path'
+import type { IsModule } from './build'
 import type { LimitName, Provider } from './providers'
 import type { RuleLine } from './rules'
 import type { ScannedFile } from './scan'
@@ -178,15 +179,22 @@ export async function measureFolder(
 /**
  * Measure the code of a Worker, which is either one file or a folder of
  * modules.
+ *
+ * @param worker - Absolute path of the file or folder
+ * @param isModule - Leaves out files in the folder that don't get uploaded
  */
-export async function measureWorker(worker: string): Promise<Measurements> {
+export async function measureWorker(
+	worker: string,
+	isModule: IsModule = () => true,
+): Promise<Measurements> {
 	const stats = await stat(worker)
 	if (!stats.isDirectory()) {
 		return { workerSize: measureTotal([{ path: path.basename(worker), value: stats.size }]) }
 	}
 
 	// Source maps have a limit of their own
-	const files = measureSizes(await scanFolder(worker))
+	const scannedFiles = await scanFolder(worker)
+	const files = measureSizes(scannedFiles.filter((file) => isModule(file.path)))
 	const { code = [], sourceMaps } = Object.groupBy(files, (file) =>
 		file.path.endsWith('.map') ? 'sourceMaps' : 'code',
 	)

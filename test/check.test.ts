@@ -64,6 +64,9 @@ vi.mock('../src/lib/limits.json', () => ({
 }))
 
 const workerFolder = '.cloudflare/output/v1/workers/default'
+const workerConfig = JSON.stringify({
+	manifest: { mainModule: 'index.js', modules: {}, type: 'partial' },
+})
 
 function getCheck(report: Report, limit: LimitName): Check {
 	const check = report.checks.find((candidate) => candidate.limit === limit)
@@ -380,7 +383,7 @@ describe('finding the build', () => {
 			[`${workerFolder}/assets/index.html`]: 1,
 			[`${workerFolder}/bundle/index.js.map`]: 9000,
 			[`${workerFolder}/bundle/index.js`]: 3000,
-			[`${workerFolder}/worker.config.json`]: '{}',
+			[`${workerFolder}/worker.config.json`]: workerConfig,
 			'dist/index.html': 1,
 		})
 		useWorkingDirectory(root)
@@ -405,12 +408,71 @@ describe('finding the build', () => {
 	it('should check a Worker without assets', async () => {
 		const root = await createFolder({
 			[`${workerFolder}/bundle/index.js`]: 100,
-			[`${workerFolder}/worker.config.json`]: '{}',
+			[`${workerFolder}/worker.config.json`]: workerConfig,
 		})
 		useWorkingDirectory(root)
 		const report = await checkLimits()
 		expect(report).toMatchObject({ fileCount: 0, folder: undefined, ok: true })
 		expect(report.checks.map(({ limit }) => limit)).toEqual(['workerSize'])
+	})
+
+	it('should only count files that Cloudflare uploads with a Worker', async () => {
+		const files = {
+			[`${workerFolder}/bundle/chunks/a.mjs`]: 20,
+			[`${workerFolder}/bundle/index.js.map`]: 7,
+			[`${workerFolder}/bundle/index.js`]: 10,
+			[`${workerFolder}/bundle/nested/data.wasm`]: 300,
+			[`${workerFolder}/bundle/unused.webp`]: 5000,
+		}
+		const modules = { 'nested/data.wasm': { type: 'wasm' } }
+
+		const getSizes = async (config: Record<string, unknown>) => {
+			const root = await createFolder({
+				...files,
+				[`${workerFolder}/worker.config.json`]: JSON.stringify(config),
+			})
+			const report = await checkLimits({ folder: path.join(root, '.cloudflare/output') })
+			return Object.fromEntries(report.checks.map(({ actual, limit }) => [limit, actual]))
+		}
+
+		expect(await getSizes({ manifest: { modules, type: 'partial' } })).toEqual({
+			sourceMapSize: 7,
+			workerSize: 330,
+		})
+		expect(await getSizes({ manifest: { modules, type: 'complete' } })).toEqual({
+			workerSize: 300,
+		})
+	})
+
+	it('should ignore a bundle without a manifest', async () => {
+		const root = await createFolder({
+			[`${workerFolder}/assets/index.html`]: 1,
+			[`${workerFolder}/bundle/index.js`]: 1,
+			[`${workerFolder}/worker.config.json`]: '{}',
+		})
+		const folder = path.join(root, '.cloudflare/output')
+		expect(await checkLimits({ folder })).toMatchObject({ fileCount: 1, worker: undefined })
+	})
+
+	it('should count every file of a Worker from somewhere else', async () => {
+		const root = await createFolder({
+			[`${workerFolder}/bundle/index.js`]: 1,
+			[`${workerFolder}/worker.config.json`]: workerConfig,
+			'out/index.js': 10,
+			'out/model.bin': 200,
+		})
+		const report = await checkLimits({
+			folder: path.join(root, '.cloudflare/output'),
+			worker: path.join(root, 'out'),
+		})
+		expect(getCheck(report, 'workerSize').actual).toBe(210)
+	})
+
+	it('should name a Worker configuration it cannot read', async () => {
+		const root = await createFolder({ [`${workerFolder}/worker.config.json`]: '{' })
+		await expect(checkLimits({ folder: path.join(root, '.cloudflare/output') })).rejects.toThrow(
+			`Can't read the Worker configuration in ${path.join(root, workerFolder)}`,
+		)
 	})
 
 	it('should mention other Workers that would be deployed', async () => {
@@ -419,7 +481,7 @@ describe('finding the build', () => {
 		const root = await createFolder({
 			[`${workerFolder}/../.DS_Store`]: 1,
 			[`${workerFolder}/../api/bundle/index.js`]: 1,
-			[`${workerFolder}/../api/worker.config.json`]: '{}',
+			[`${workerFolder}/../api/worker.config.json`]: workerConfig,
 			[`${workerFolder}/../docs/assets/index.html`]: 1,
 			[`${workerFolder}/../docs/worker.config.json`]: '{}',
 			[`${workerFolder}/../prerender/worker.config.json`]: '{}',
@@ -438,10 +500,10 @@ describe('finding the build', () => {
 		const root = await createFolder({
 			[`${workerFolder}/../api/assets/index.html`]: 1,
 			[`${workerFolder}/../api/bundle/index.js`]: 2,
-			[`${workerFolder}/../api/worker.config.json`]: '{}',
+			[`${workerFolder}/../api/worker.config.json`]: workerConfig,
 			[`${workerFolder}/assets/index.html`]: 1,
 			[`${workerFolder}/bundle/index.js`]: 1,
-			[`${workerFolder}/worker.config.json`]: '{}',
+			[`${workerFolder}/worker.config.json`]: workerConfig,
 			'other/index.js': 3,
 		})
 		setLogger({ ...console, warn: vi.fn<(...data: unknown[]) => void>() })

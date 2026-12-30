@@ -352,6 +352,8 @@ Cloudflare has separate limits for static redirects and for dynamic ones, which 
 
 Cloudflare used to limit the compressed size of a Worker. The limit is now on the size before compression and it's the same for all plans, so that's what mtow measures. Source maps don't count toward it, but they have a limit of their own if you upload them.
 
+In `.cloudflare/output`, mtow only counts the files that `cf deploy` uploads: JavaScript, source maps, and other modules that are listed in the Worker's manifest. Build tools often leave images and styles there too, which Cloudflare ignores.
+
 ### Similar projects
 
 - [deploy-limits](https://github.com/MOHAMMADHMEAD/deploy-limits) also checks a build against the limits of several hosts.

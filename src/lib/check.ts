@@ -153,7 +153,7 @@ export async function checkLimits(options: CheckOptions = {}): Promise<Report> {
 
 	const measurements = {
 		...site?.measurements,
-		...(build.worker !== undefined && (await measureWorker(build.worker))),
+		...(build.worker !== undefined && (await measureWorker(build.worker, build.isModule))),
 	}
 
 	const checks = limits.flatMap((limit): Check[] => {

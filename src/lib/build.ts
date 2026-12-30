@@ -1,15 +1,23 @@
-import { readdir, stat } from 'node:fs/promises'
+import { readdir, readFile, stat } from 'node:fs/promises'
 import path from 'node:path'
 import type { ProviderName } from './providers'
 import { log } from './log'
 
-/** What a deployment uploads. At least one of the two is set. */
+/** What a deployment uploads. It has a folder, a Worker, or both. */
 export type Build = {
 	/** Absolute path of the folder with the site's files. */
 	folder: string | undefined
+	/**
+	 * Whether a file in the Worker's folder gets uploaded. Defaults to all of
+	 * them.
+	 */
+	isModule?: IsModule | undefined
 	/** Absolute path of the Worker's code, either a file or a folder. */
 	worker: string | undefined
 }
+
+/** Takes a path relative to the Worker's folder, with forward slashes. */
+export type IsModule = (modulePath: string) => boolean
 
 const defaultFolder = 'dist'
 
@@ -18,6 +26,9 @@ const outputFolder = path.join('.cloudflare', 'output')
 const workersFolder = path.join('v1', 'workers')
 const defaultWorker = 'default'
 const workerConfigFile = 'worker.config.json'
+
+// See `inferModuleType` in `@cloudflare/build-output-utils`
+const inferredModulePattern = /\.(?:js|map|mjs)$/v
 
 async function getType(target: string): Promise<'file' | 'folder' | undefined> {
 	try {
@@ -32,17 +43,50 @@ async function getType(target: string): Promise<'file' | 'folder' | undefined> {
 	}
 }
 
+/**
+ * Find out which files in a Worker's bundle get uploaded. Build tools also
+ * leave files there that Cloudflare ignores, like images.
+ *
+ * @returns Undefined if the Worker has no code
+ */
+async function readManifest(configFile: string): Promise<IsModule | undefined> {
+	type WorkerConfig = {
+		/** Missing if there are only static assets. */
+		manifest?: { modules?: Record<string, unknown>; type: 'complete' | 'partial' }
+	}
+
+	let config: WorkerConfig
+	try {
+		config = JSON.parse(await readFile(configFile, 'utf8')) as WorkerConfig
+	} catch (error) {
+		throw new Error(`Can't read the Worker configuration in ${configFile}`, { cause: error })
+	}
+
+	const { manifest } = config
+	if (manifest === undefined) {
+		return undefined
+	}
+
+	const { modules = {}, type } = manifest
+	return (modulePath) =>
+		Object.hasOwn(modules, modulePath) ||
+		(type === 'partial' && inferredModulePattern.test(modulePath))
+}
+
 /** Tell apart a plain build folder and a Worker in Cloudflare's build output. */
 async function openFolder(folder: string): Promise<Build> {
-	if ((await getType(path.join(folder, workerConfigFile))) === undefined) {
+	const configFile = path.join(folder, workerConfigFile)
+	if ((await getType(configFile)) === undefined) {
 		return { folder, worker: undefined }
 	}
 
 	const assets = path.join(folder, 'assets')
 	const bundle = path.join(folder, 'bundle')
+	const isModule = await readManifest(configFile)
 	return {
 		folder: (await getType(assets)) === 'folder' ? assets : undefined,
-		worker: (await getType(bundle)) === 'folder' ? bundle : undefined,
+		isModule,
+		worker: isModule !== undefined && (await getType(bundle)) === 'folder' ? bundle : undefined,
 	}
 }
 
@@ -137,7 +181,12 @@ export async function findBuild(
 			throw new Error(`No "assets" or "bundle" folder in ${resolvedFolder}`)
 		}
 
-		return { folder: build.folder, worker: codePath }
+		return {
+			folder: build.folder,
+			// The manifest doesn't apply to code from somewhere else
+			isModule: resolvedWorker === undefined ? build.isModule : undefined,
+			worker: codePath,
+		}
 	}
 
 	if (resolvedWorker !== undefined) {
