@@ -35,7 +35,7 @@
 			},
 			"dynamicRedirects": {
 				"max": 100,
-				"note": "Cloudflare ignores the rules over the limit, but still deploys the site.",
+				"note": "Cloudflare ignores the rules over the limit, but still deploys the site. Every rule after the first dynamic one counts, so put static redirects first.",
 				"source": "https://developers.cloudflare.com/workers/platform/limits/#static-assets"
 			},
 			"redirectLength": {
@@ -51,7 +51,7 @@
 			"sourceMapSize": {
 				"max": "60 MiB",
 				"advisory": true,
-				"note": "Only applies if source maps are uploaded. There is also a limit of 15 MiB after compression.",
+				"note": "Wrangler and `cf deploy` upload source maps by default. There is also a limit of 15 MiB after compression.",
 				"source": "https://developers.cloudflare.com/workers/observability/source-maps/#limits"
 			}
 		}
@@ -102,7 +102,7 @@
 			},
 			"dynamicRedirects": {
 				"max": 100,
-				"note": "Cloudflare ignores the rules over the limit, but still deploys the site.",
+				"note": "Cloudflare ignores the rules over the limit, but still deploys the site. Every rule after the first dynamic one counts, so put static redirects first.",
 				"source": "https://developers.cloudflare.com/pages/platform/limits/#redirects"
 			},
 			"redirectLength": {
@@ -237,7 +237,7 @@
 					"pro": "1 GB"
 				},
 				"advisory": true,
-				"note": "Only applies to deployments from the command line.",
+				"note": "Only applies to deployments from the command line. Vercel seems to compare it to each file instead of the total.",
 				"source": "https://vercel.com/docs/limits#static-file-uploads"
 			}
 		}
