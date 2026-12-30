@@ -29,3 +29,9 @@ skills-lock.json
 vendor/
 
 # Customizations
+# Track this project's own skill, but not the ones pnpm links from packages
+!.claude/
+.claude/*
+!.claude/skills/
+.claude/skills/*
+!.claude/skills/update-limits/
