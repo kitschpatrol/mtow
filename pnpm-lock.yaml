@@ -194,12 +194,6 @@ importers:
 
   .:
     dependencies:
-      '@types/node':
-        specifier: ~24.13.6
-        version: 24.13.6
-      '@types/yargs':
-        specifier: ^17.0.35
-        version: 17.0.35
       ignore:
         specifier: ^7.0.18
         version: 7.0.18
@@ -219,6 +213,12 @@ importers:
       '@kitschpatrol/shared-config':
         specifier: ^8.16.0
         version: 8.16.0(@pnpm/logger@1100.0.0)(@types/estree@1.0.11)(@types/node@24.13.6)(@types/unist@3.0.3)(@typescript-eslint/utils@8.79.0(eslint@10.17.0(jiti@2.7.0)(supports-color@9.4.0))(supports-color@9.4.0)(typescript@6.0.3))(jiti@2.7.0)(mdast-util-from-markdown@2.1.0(supports-color@9.4.0))(mdast-util-mdx@3.0.0(supports-color@9.4.0))(micromark-util-types@2.0.3)(postcss-html@2.0.1(postcss@8.5.35))(remark-parse@11.0.0(supports-color@9.4.0))(stylelint-order@9.0.0(stylelint@18.3.0))(supports-color@9.4.0)(svelte@5.63.0(@typescript-eslint/types@8.79.0))(typescript@6.0.3)(vitest@5.1.2(@types/node@24.13.6)(vite@8.4.6(@types/node@24.13.6)(jiti@2.7.0)(yaml@2.9.1)))
+      '@types/node':
+        specifier: ~24.13.6
+        version: 24.13.6
+      '@types/yargs':
+        specifier: ^17.0.35
+        version: 17.0.35
       brewpub:
         specifier: ^0.5.2
         version: 0.5.2(supports-color@9.4.0)
