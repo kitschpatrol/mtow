@@ -82,6 +82,8 @@ It supports a variety of platforms and tiers:
 
 <!-- /platforms -->
 
+If you just want to check your site as part of your bundler's build process in a web project, take a look at the [unplugin-mtow](https://github.com/kitschpatrol/unplugin-mtow) project.
+
 ## Getting started
 
 <!-- dependencies -->
