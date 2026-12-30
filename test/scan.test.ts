@@ -1,11 +1,14 @@
 /* eslint-disable ts/naming-convention -- Keys are file names */
 
-import { symlink } from 'node:fs/promises'
+import { readdir, rm, stat, symlink } from 'node:fs/promises'
 import path from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { setLogger } from '../src/lib'
 import { scanFolder } from '../src/lib/scan'
 import { createFolder } from './helpers'
+
+// Lets a test change files in the middle of a scan
+vi.mock('node:fs/promises', { spy: true })
 
 async function scan(root: string, ignorePatterns?: string[]): Promise<Record<string, number>> {
 	const files = await scanFolder(root, ignorePatterns)
@@ -91,6 +94,22 @@ describe('scanFolder', () => {
 		await symlink(path.join(root, 'missing'), path.join(root, 'broken'))
 		expect(await scan(root)).toEqual({ 'page.html': 1 })
 		expect(warn).toHaveBeenCalledOnce()
+	})
+
+	it('should skip files and folders that are deleted during the scan', async () => {
+		const root = await createFolder({ 'kept.txt': 1, 'nested/file.txt': 1, 'other/file.txt': 1 })
+		vi.mocked(stat).mockImplementationOnce(async (file) => {
+			await rm(file)
+			return stat(file)
+		})
+		expect(Object.keys(await scan(path.join(root, 'nested')))).toEqual([])
+
+		vi.mocked(readdir).mockImplementationOnce(async (folder, options) => {
+			const entries = await readdir(folder, options)
+			await rm(path.join(root, 'other'), { recursive: true })
+			return entries
+		})
+		expect(await scan(root)).toEqual({ 'kept.txt': 1 })
 	})
 
 	it('should fail if the folder does not exist', async () => {

@@ -11,11 +11,15 @@ export type ScannedFile = {
 	size: number
 }
 
+const isMissing = (error: unknown): boolean =>
+	error instanceof Error && 'code' in error && error.code === 'ENOENT'
+
 /**
  * List every file in a folder with its size, in no particular order.
  *
  * Links count as the files and folders they point to, since hosts and their
  * tools upload them that way. A link to a folder that contains it is skipped.
+ * Another process can delete files during the scan, and those don't count.
  *
  * @param root - Folder to scan
  * @param ignorePatterns - Files to leave out, in `.gitignore` syntax
@@ -59,12 +63,16 @@ export async function scanFolder(
 				return
 			}
 		} catch (error) {
-			if (!entry.isSymbolicLink()) {
-				throw error
+			if (entry.isSymbolicLink()) {
+				log.warn(`Skipping broken link: ${absolutePath}`)
+				return
 			}
 
-			log.warn(`Skipping broken link: ${absolutePath}`)
-			return
+			if (isMissing(error)) {
+				return
+			}
+
+			throw error
 		}
 
 		const realFolder = await realpath(absolutePath)
@@ -81,7 +89,17 @@ export async function scanFolder(
 			return
 		}
 
-		const entries = await readdir(path.join(root, relativePath), { withFileTypes: true })
+		let entries: Dirent[]
+		try {
+			entries = await readdir(path.join(root, relativePath), { withFileTypes: true })
+		} catch (error) {
+			if (relativePath !== '' && isMissing(error)) {
+				return
+			}
+
+			throw error
+		}
+
 		await Promise.all(entries.map(async (entry) => visit(entry, relativePath, realFolders)))
 	}
 
