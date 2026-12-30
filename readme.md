@@ -15,19 +15,21 @@
 
 <!-- short-description -->
 
-**CLI tool and TypeScript library to check a build folder against your hosting provider's file count and size limits before you deploy.**
+**CLI tool and TypeScript library to make sure your build is within platform limits before deployment.**
 
 <!-- /short-description -->
 
-> [!NOTE]
->
-> This project is under development. It should not be considered suitable for general use until a 1.0 release.
-
 ## Overview
 
-"Maximum takeoff weight" is the most a plane is allowed to weigh when it leaves the ground. Static hosts have one too: a maximum number of files, a maximum size for each file, and sometimes a maximum size for the whole site. It's easy to forget about them until a deployment fails.
+This is a trivial little utility to check if a project's build artifacts fit within platform requirements before deployment.
 
-Mtow scans your build folder, compares it to your host's limits, and tells you which files are over:
+The name is borrowed from aviation's [maximum takeoff weight](https://en.wikipedia.org/wiki/Maximum_takeoff_weight) (MTOW).
+
+Web platform providers impose similar constraints: maximum file counts, sizes, etc., which vary across pricing tiers and over time.
+
+MTOW centralizes a script I found myself maintaining copies of in a bunch of different projects. Many deployment tools will do this kind of check during deployment, but I often want to know if (and why) a failure is imminent before attempting deployment.
+
+It scans your build folder, compares it to your host's limits, and tells you which files are over:
 
 ```txt
 Cloudflare Workers (Free)
@@ -42,6 +44,8 @@ Over 1 limit.
 See https://developers.cloudflare.com/workers/platform/limits/#static-assets
 ```
 
+You can invoke it via CLI, or embed it in a build process via a TypeScript API or the [unplugin-mtow](https://github.com/kitschpatrol/unplugin-mtow) build plugin.
+
 It checks:
 
 - The number of files, in total or per folder
@@ -49,7 +53,38 @@ It checks:
 - The number and length of rules in `_headers` and `_redirects` files, on hosts that limit them
 - The size of the bundled code in a Cloudflare Worker, and of its source maps
 
-Limits come from [one JSON file](src/lib/limits.json) with a link to the documentation for each. Mtow starts out with the limits of your host's free tier, and warns you when you reach 80% of one.
+It supports a variety of platforms and tiers:
+
+<!-- platforms -->
+
+- Cloudflare Workers\
+  _Free, Paid_
+- Cloudflare Pages\
+  _Free, Pro, Business, and Enterprise_
+- Netlify\
+  _Free, Personal, Pro, Enterprise_
+- GitHub Pages\
+  _Free, Pro, Team, Enterprise Cloud_
+- GitLab Pages\
+  _Free, Premium, Ultimate_
+- Vercel\
+  _Hobby, Pro, Enterprise_
+- Firebase Hosting\
+  _Spark, Blaze_
+- Azure Static Web Apps\
+  _Free, Standard_
+- AWS Amplify\
+  _Basic, Pro, Pro Plus_
+- Railway\
+  _Free, Hobby, Pro, Enterprise_
+- Surge\
+  _Free, Pro_
+- Neocities\
+  _Free, Supporter_
+- itch.io\
+  _Free_
+
+<!-- /platforms -->
 
 ## Getting started
 
@@ -281,15 +316,11 @@ Each limit links to its source. Going over a limit marked with \* is a warning i
 
 Some limits have a note in [`limits.json`](src/lib/limits.json) about when they apply, or about how the documentation differs from what the host enforces.
 
-Hosts change their limits without much notice, so a [GitHub Actions workflow](.github/workflows/update-limits.yml) runs an [agent skill](.claude/skills/update-limits/SKILL.md) every month that checks each source and opens a pull request if something changed. To run it yourself, use `/update-limits` in [Claude Code](https://claude.com/product/claude-code), or `/update-limits netlify` for a single provider.
+Hosts change their limits without much notice, so a [GitHub Actions workflow](.github/workflows/update-limits.yml) runs an [agent skill](.claude/skills/update-limits/SKILL.md) every month that checks each source and opens a pull request if something changed. To run it yourself, invoke the `/update-limits` skill, or `/update-limits netlify` for a single provider.
 
 If you know about a change before the skill does, please [open an issue](https://github.com/kitschpatrol/mtow/issues).
 
 ## Background
-
-### Motivation
-
-Hosts tend to report a file that's too large at the end of a deployment, one file at a time, or not at all. The limits are spread over many pages of documentation, differ between plans, and change now and then. Mtow keeps them in one place and checks them all in one step, before anything is uploaded.
 
 ### Implementation notes
 

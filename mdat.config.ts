@@ -61,4 +61,8 @@ export default mdatConfig({
 			'| --- | --- | --- | --- | --- | --- |',
 			...providers.flatMap((entry) => formatProvider(entry)),
 		].join('\n'),
+	platforms: () =>
+		providers
+			.map(([, { name, tiers }]) => `- ${name}  \n  _${Object.values(tiers).join(', ')}_`)
+			.join('\n'),
 })

@@ -1,7 +1,7 @@
 {
 	"name": "mtow",
 	"version": "0.0.0",
-	"description": "CLI tool and TypeScript library to check a build folder against your hosting provider's file count and size limits before you deploy.",
+	"description": "CLI tool and TypeScript library to make sure your build is within platform limits before deployment.",
 	"keywords": [
 		"cli",
 		"deployment",
