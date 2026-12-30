@@ -14,11 +14,41 @@
 
 <!-- short-description -->
 
-**A cli+library project.**
+**CLI tool and TypeScript library to check a build folder against your hosting provider's file count and size limits before you deploy.**
 
 <!-- /short-description -->
 
+> [!NOTE]
+>
+> This project is under development. It should not be considered suitable for general use until a 1.0 release.
+
 ## Overview
+
+"Maximum takeoff weight" is the most a plane is allowed to weigh when it leaves the ground. Static hosts have one too: a maximum number of files, a maximum size for each file, and sometimes a maximum size for the whole site. It's easy to forget about them until a deployment fails.
+
+Mtow scans your build folder, compares it to your host's limits, and tells you which files are over:
+
+```txt
+Cloudflare Workers (Free)
+1,204 files, 96.4 MiB in dist
+
+✓ Files         1,204 of 20,000 (6%)
+✗ Largest file  31.2 MiB of 25 MiB (124%)
+    31.2 MiB  videos/intro.mp4
+    22.8 MiB  models/plane.glb
+
+Over 1 limit.
+See https://developers.cloudflare.com/workers/platform/limits/#static-assets
+```
+
+It checks:
+
+- The number of files, in total or per folder
+- The size of each file, and of the whole site
+- The number and length of rules in `_headers` and `_redirects` files, on hosts that limit them
+- The size of the bundled code in a Cloudflare Worker
+
+Limits come from [one JSON file](src/lib/limits.json) with a link to the documentation for each. Mtow starts out with the limits of your host's free tier, and warns you when you reach 80% of one.
 
 ## Getting started
 
@@ -30,15 +60,7 @@
 
 <!-- /dependencies -->
 
-<!-- development-dependencies -->
-
-### Development dependencies
-
-- [pnpm](https://pnpm.io/) 12.31.0
-
-<!-- /development-dependencies -->
-
-<!-- install -->
+<!-- install({ dev: true }) -->
 
 ### Installation
 
@@ -60,115 +82,238 @@ npm install --global mtow
 
 #### Library
 
-Add it to your project to import the TypeScript API. This also puts the `mtow` CLI on your project's path:
+Add it to your project as a development dependency to import the TypeScript API. This also puts the `mtow` CLI on your project's path:
 
 ```sh
-npm install mtow
+npm install --save-dev mtow
 ```
 
 <!-- /install -->
 
-### Agent skills
-
-`pnpm install` links agent skills from `@kitschpatrol/shared-config` into
-`.agents/skills` and `.claude/skills`, as configured by the `permissions` and
-`skills` settings in `pnpm-workspace.yaml`. Both directories are ignored by Git.
-
 ## Usage
 
-### Library
-
-#### API
-
-#### Examples
-
 ### CLI
+
+Run it between your build and your deployment. For a site on Cloudflare Workers' free plan, it doesn't need any options:
+
+```sh
+mtow
+```
+
+Pass the build folder if it isn't `dist`, and the provider and tier if they're different:
+
+```sh
+mtow build --provider vercel --tier pro
+```
+
+A script in your `package.json` is a good place to keep the options:
+
+```json
+{
+  "scripts": {
+    "build": "vite build",
+    "deploy": "pnpm build && mtow --tier paid && wrangler deploy"
+  }
+}
+```
 
 <!-- cli-help({ heading: false, headingLevel: 3 }) -->
 
 #### Command: `mtow`
 
-Run a mtow command.
-
-This section lists top-level commands for `mtow`.
-
-If no command is provided, `mtow do-something` is run by default.
+Check a build folder against your hosting provider's limits before you deploy.
 
 Usage:
 
 ```txt
-mtow [command]
+mtow [folder]
 ```
 
-| Command             | Description                                        |
-| ------------------- | -------------------------------------------------- |
-| `do-something`      | Run the do-something command. _(Default command.)_ |
-| `do-something-else` | Run the do-something-else command.                 |
+| Positional Argument | Description           | Type     | Default                                                    |
+| ------------------- | --------------------- | -------- | ---------------------------------------------------------- |
+| `folder`            | Build folder to check | `string` | `dist`, or the output of `cf build` for Cloudflare Workers |
 
-_See the sections below for more information on each subcommand._
-
-#### Subcommand: `mtow do-something`
-
-Run the do-something command.
-
-Usage:
-
-```txt
-mtow do-something
-```
-
-| Option              | Description              | Type      | Default |
-| ------------------- | ------------------------ | --------- | ------- |
-| `--verbose`         | Run with verbose logging | `boolean` | `false` |
-| `--help`<br>`-h`    | Show help                | `boolean` |         |
-| `--version`<br>`-v` | Show version number      | `boolean` |         |
-
-#### Subcommand: `mtow do-something-else`
-
-Run the do-something-else command.
-
-Usage:
-
-```txt
-mtow do-something-else
-```
-
-| Option              | Description              | Type      | Default |
-| ------------------- | ------------------------ | --------- | ------- |
-| `--verbose`         | Run with verbose logging | `boolean` | `false` |
-| `--help`<br>`-h`    | Show help                | `boolean` |         |
-| `--version`<br>`-v` | Show version number      | `boolean` |         |
+| Option               | Description                                                                  | Type                                                                                                                                                                                                                | Default                |
+| -------------------- | ---------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------- |
+| `--provider`<br>`-p` | Where the site is hosted                                                     | `"cloudflare-workers"` `"cloudflare-pages"` `"netlify"` `"github-pages"` `"gitlab-pages"` `"vercel"` `"firebase-hosting"` `"azure-static-web-apps"` `"aws-amplify"` `"railway"` `"surge"` `"neocities"` `"itch-io"` | `"cloudflare-workers"` |
+| `--tier`<br>`-t`     | Hosting plan; each provider has its own, but all have `free`                 | `"free"` `"paid"` `"personal"` `"pro"` `"enterprise"` `"team"` `"premium"` `"ultimate"` `"blaze"` `"standard"` `"pro-plus"` `"hobby"` `"supporter"`                                                                 | `"free"`               |
+| `--warn`             | Percentage of a limit to start warning at; disable with `--no-warn`          |                                                                                                                                                                                                                     | `80`                   |
+| `--strict`           | Exit with an error if there are warnings                                     | `boolean`                                                                                                                                                                                                           | `false`                |
+| `--worker`           | File or folder with the bundled Worker code, if `cf build` did not create it | `string`                                                                                                                                                                                                            |                        |
+| `--json`             | Output the report as JSON                                                    | `boolean`                                                                                                                                                                                                           | `false`                |
+| `--verbose`          | Run with verbose logging                                                     | `boolean`                                                                                                                                                                                                           | `false`                |
+| `--help`<br>`-h`     | Show help                                                                    | `boolean`                                                                                                                                                                                                           |                        |
+| `--version`<br>`-v`  | Show version number                                                          | `boolean`                                                                                                                                                                                                           |                        |
 
 <!-- /cli-help -->
 
+#### Exit codes
+
+| Code | Meaning                                                                           |
+| ---- | --------------------------------------------------------------------------------- |
+| `0`  | The build is within all limits. There may be warnings.                            |
+| `1`  | The build is over a limit, or there are warnings and `--strict` is on.            |
+| `2`  | The check couldn't run, because of an invalid option or because there's no build. |
+
 #### Examples
 
-### Benchmarks
+Start warning at 90% of a limit instead of 80%:
 
-Run `pnpm bench` to measure the example in `test/index.bench.ts`. Run
-`pnpm bench:baseline` to save or replace `test/benchmarks/baseline.json`;
-subsequent `pnpm bench` runs compare against it without overwriting it.
-Use a separate result file for each benchmark you add, and generate baselines
-in a consistent environment. Vitest 4 benchmark JSON files must be regenerated
-with Vitest 5.
+```sh
+mtow --warn 90
+```
+
+Only report what's over a limit:
+
+```sh
+mtow --no-warn
+```
+
+Fail on warnings too, for example in CI:
+
+```sh
+mtow --strict
+```
+
+Include the size of a Worker that Wrangler bundled:
+
+```sh
+wrangler deploy --dry-run --outdir build && mtow --worker build
+```
+
+List the files that are too large with [jq](https://jqlang.org):
+
+```sh
+mtow --json | jq -r '.checks[] | select(.limit == "fileSize") | . as $check | .usage[] | select(.value > $check.max) | .path'
+```
+
+### Library
+
+#### API
+
+- `checkLimits(options)` checks a build and returns a `Report`. It throws an error if there's nothing to check or if an option is invalid, but not if the build is over a limit.
+- `formatReport(report)` turns a report into the text that the CLI prints.
+- `providers` has every known provider with its tiers, limits, and links to documentation.
+- `setLogger(logger)` sends log messages to your own logger.
+
+The options of `checkLimits` have the same names and defaults as the CLI's:
+
+| Option     | Type              | Default                | Description                                                                   |
+| ---------- | ----------------- | ---------------------- | ----------------------------------------------------------------------------- |
+| `folder`   | `string`          | `'dist'`               | Build folder to check. See [which folder it checks](#which-folder-it-checks). |
+| `provider` | `ProviderName`    | `'cloudflare-workers'` | Where the site is hosted.                                                     |
+| `tier`     | `TierName`        | `'free'`               | Hosting plan.                                                                 |
+| `warn`     | `number \| false` | `80`                   | Percentage of a limit to start warning at, or `false` for no warnings.        |
+| `strict`   | `boolean`         | `false`                | Count warnings as failures.                                                   |
+| `worker`   | `string`          |                        | File or folder with bundled Worker code.                                      |
+
+#### Examples
+
+Stop a build script if the site is too heavy:
+
+```ts
+import { checkLimits, formatReport } from 'mtow'
+
+const report = await checkLimits({ folder: 'dist', provider: 'github-pages' })
+
+if (!report.ok) {
+  throw new Error(formatReport(report))
+}
+```
+
+Do something with each file over the limit:
+
+```ts
+import { checkLimits } from 'mtow'
+
+const { checks } = await checkLimits({ tier: 'paid' })
+
+for (const { limit, max, usage } of checks) {
+  if (limit === 'fileSize') {
+    for (const { path, value } of usage) {
+      if (value > max) {
+        console.log(`${path} is ${value - max} bytes too large`)
+      }
+    }
+  }
+}
+```
+
+## Limits
+
+Each limit links to its source. Going over a limit marked with \* is a warning instead of a failure, because the deployment might still succeed.
+
+<!-- limits -->
+
+| Provider                                         | Tiers                                         | Files                                                                                                       | File size                                                                                                                                 | Total size                                                                                                   | Other limits                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| ------------------------------------------------ | --------------------------------------------- | ----------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Cloudflare Workers<br>`cloudflare-workers`       | `free`                                        | [20,000](https://developers.cloudflare.com/workers/platform/limits/#static-assets)                          | [25 MiB](https://developers.cloudflare.com/workers/platform/limits/#static-assets)                                                        |                                                                                                              | [100 dynamic redirects](https://developers.cloudflare.com/workers/platform/limits/#static-assets)<br>[2,000 characters per header](https://developers.cloudflare.com/workers/platform/limits/#static-assets)<br>[100 header rules](https://developers.cloudflare.com/workers/platform/limits/#static-assets)<br>[1,000 characters per redirect](https://developers.cloudflare.com/workers/platform/limits/#static-assets)<br>[2,000 static redirects](https://developers.cloudflare.com/workers/platform/limits/#static-assets)<br>[64 MiB of Worker code](https://developers.cloudflare.com/workers/platform/limits/#worker-size) |
+| Cloudflare Workers<br>`cloudflare-workers`       | `paid`                                        | [100,000](https://developers.cloudflare.com/workers/platform/limits/#static-assets)                         | [25 MiB](https://developers.cloudflare.com/workers/platform/limits/#static-assets)                                                        |                                                                                                              | [100 dynamic redirects](https://developers.cloudflare.com/workers/platform/limits/#static-assets)<br>[2,000 characters per header](https://developers.cloudflare.com/workers/platform/limits/#static-assets)<br>[100 header rules](https://developers.cloudflare.com/workers/platform/limits/#static-assets)<br>[1,000 characters per redirect](https://developers.cloudflare.com/workers/platform/limits/#static-assets)<br>[2,000 static redirects](https://developers.cloudflare.com/workers/platform/limits/#static-assets)<br>[64 MiB of Worker code](https://developers.cloudflare.com/workers/platform/limits/#worker-size) |
+| Cloudflare Pages<br>`cloudflare-pages`           | `free`                                        | [20,000](https://developers.cloudflare.com/pages/platform/limits/#files)                                    | [25 MiB](https://developers.cloudflare.com/pages/platform/limits/#file-size)                                                              |                                                                                                              | [100 dynamic redirects](https://developers.cloudflare.com/pages/platform/limits/#redirects)<br>[2,000 characters per header](https://developers.cloudflare.com/pages/platform/limits/#headers)<br>[100 header rules](https://developers.cloudflare.com/pages/platform/limits/#headers)<br>[1,000 characters per redirect](https://developers.cloudflare.com/pages/platform/limits/#redirects)<br>[2,000 static redirects](https://developers.cloudflare.com/pages/platform/limits/#redirects)                                                                                                                                      |
+| Cloudflare Pages<br>`cloudflare-pages`           | `paid`                                        | [100,000](https://developers.cloudflare.com/pages/platform/limits/#files)                                   | [25 MiB](https://developers.cloudflare.com/pages/platform/limits/#file-size)                                                              |                                                                                                              | [100 dynamic redirects](https://developers.cloudflare.com/pages/platform/limits/#redirects)<br>[2,000 characters per header](https://developers.cloudflare.com/pages/platform/limits/#headers)<br>[100 header rules](https://developers.cloudflare.com/pages/platform/limits/#headers)<br>[1,000 characters per redirect](https://developers.cloudflare.com/pages/platform/limits/#redirects)<br>[2,000 static redirects](https://developers.cloudflare.com/pages/platform/limits/#redirects)                                                                                                                                      |
+| Netlify<br>`netlify`                             | `free`<br>`personal`<br>`pro`<br>`enterprise` |                                                                                                             | [10 MB](https://docs.netlify.com/build/configure-builds/troubleshooting-tips/#large-files-or-sites)\*                                     |                                                                                                              | [54,000 files per folder](https://docs.netlify.com/deploy/deploy-overview/#how-atomic-deploys-work)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| GitHub Pages<br>`github-pages`                   | `free`<br>`pro`<br>`team`<br>`enterprise`     |                                                                                                             | [100 MiB](https://docs.github.com/en/repositories/working-with-files/managing-large-files/about-large-files-on-github#file-size-limits)\* | [1 GiB](https://docs.github.com/en/pages/getting-started-with-github-pages/github-pages-limits#usage-limits) |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| GitLab Pages<br>`gitlab-pages`                   | `free`<br>`premium`<br>`ultimate`             | [200,000](https://docs.gitlab.com/administration/instance_limits/#number-of-files-per-gitlab-pages-website) |                                                                                                                                           | [1 GiB](https://docs.gitlab.com/user/project/pages/#maximum-size-of-a-pages-site)                            | [1,000 redirects](https://docs.gitlab.com/user/project/pages/redirects/)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| Vercel<br>`vercel`                               | `free`                                        | [15,000](https://vercel.com/docs/limits#files)\*                                                            |                                                                                                                                           | [100 MB](https://vercel.com/docs/limits#static-file-uploads)\*                                               |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| Vercel<br>`vercel`                               | `pro`                                         | [15,000](https://vercel.com/docs/limits#files)\*                                                            |                                                                                                                                           | [1 GB](https://vercel.com/docs/limits#static-file-uploads)\*                                                 |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| Vercel<br>`vercel`                               | `enterprise`                                  | [15,000](https://vercel.com/docs/limits#files)\*                                                            |                                                                                                                                           |                                                                                                              |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| Firebase Hosting<br>`firebase-hosting`           | `free`                                        |                                                                                                             | [2 GB](https://firebase.google.com/docs/hosting/usage-quotas-pricing)                                                                     | [10 GB](https://firebase.google.com/docs/hosting/usage-quotas-pricing#storage-quota)\*                       |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| Firebase Hosting<br>`firebase-hosting`           | `blaze`                                       |                                                                                                             | [2 GB](https://firebase.google.com/docs/hosting/usage-quotas-pricing)                                                                     |                                                                                                              |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| Azure Static Web Apps<br>`azure-static-web-apps` | `free`                                        | [15,000](https://learn.microsoft.com/en-us/azure/static-web-apps/quotas)                                    |                                                                                                                                           | [250 MiB](https://learn.microsoft.com/en-us/azure/static-web-apps/quotas)                                    |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| Azure Static Web Apps<br>`azure-static-web-apps` | `standard`                                    | [15,000](https://learn.microsoft.com/en-us/azure/static-web-apps/quotas)                                    |                                                                                                                                           | [500 MiB](https://learn.microsoft.com/en-us/azure/static-web-apps/quotas)                                    |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| AWS Amplify<br>`aws-amplify`                     | `free`<br>`pro`<br>`pro-plus`                 | [10,000](https://docs.aws.amazon.com/amplify/latest/userguide/quotas-chapter.html)                          | [100 MiB](https://docs.aws.amazon.com/amplify/latest/userguide/quotas-chapter.html)                                                       | [1 GiB](https://docs.aws.amazon.com/amplify/latest/userguide/quotas-chapter.html)                            |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| Railway<br>`railway`                             | `free`<br>`hobby`<br>`pro`<br>`enterprise`    |                                                                                                             | [25 MiB](https://docs.railway.com/websites#limits-and-pricing)                                                                            | [1 GiB](https://docs.railway.com/websites#limits-and-pricing)                                                |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| Surge<br>`surge`                                 | `free`<br>`pro`                               | [10,100](https://surge.sh/docs/cli/publishing)                                                              |                                                                                                                                           | [450 MB](https://surge.sh/docs/cli/publishing)                                                               |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| Neocities<br>`neocities`                         | `free`                                        | [15,000](https://github.com/neocities/neocities/blob/master/models/site.rb)                                 | [100 MB](https://neocities.org/api#upload)                                                                                                | [1 GB](https://neocities.org/supporter)                                                                      |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| Neocities<br>`neocities`                         | `supporter`                                   | [100,000](https://github.com/neocities/neocities/blob/master/models/site.rb)                                | [100 MB](https://neocities.org/api#upload)                                                                                                | [50 GB](https://neocities.org/supporter)                                                                     |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| itch.io<br>`itch-io`                             | `free`                                        | [1,000](https://itch.io/docs/creators/html5#zip-file-requirements)                                          | [200 MB](https://itch.io/docs/creators/html5#zip-file-requirements)                                                                       | [500 MB](https://itch.io/docs/creators/html5#zip-file-requirements)                                          |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+
+<!-- /limits -->
+
+Some limits have a note in [`limits.json`](src/lib/limits.json) about when they apply, or about how the documentation differs from what the host enforces.
+
+Hosts change their limits without much notice, so a [GitHub Actions workflow](.github/workflows/update-limits.yml) runs an [agent skill](.claude/skills/update-limits/SKILL.md) every month that checks each source and opens a pull request if something changed. To run it yourself, use `/update-limits` in [Claude Code](https://claude.com/product/claude-code), or `/update-limits netlify` for a single provider.
+
+If you know about a change before the skill does, please [open an issue](https://github.com/kitschpatrol/mtow/issues).
 
 ## Background
 
 ### Motivation
 
+Hosts tend to report a file that's too large at the end of a deployment, one file at a time, or not at all. The limits are spread over many pages of documentation, differ between plans, and change now and then. Mtow keeps them in one place and checks them all in one step, before anything is uploaded.
+
 ### Implementation notes
+
+#### Which folder it checks
+
+By default, mtow checks the `dist` folder in the current directory. For Cloudflare Workers, it first looks for the build output that `cf build` and Cloudflare's Vite plugin create in `.cloudflare/output`, which has both the static assets and the bundled code. If there are several Workers, it checks the default one and mentions the others. To check one of those, pass its folder:
+
+```sh
+mtow .cloudflare/output/v1/workers/api
+```
+
+#### Which files count
+
+Files that a host doesn't upload don't count toward its limits. That includes `_headers` and `_redirects` on Cloudflare, most hidden files on Netlify, and anything listed in an ignore file like `.assetsignore` that's in the build folder. If you've configured your host to skip other files, mtow doesn't know about it.
+
+Links to files count as the file they point to, and links to folders are skipped.
+
+#### Redirects on Cloudflare
+
+Cloudflare has separate limits for static redirects and for dynamic ones, which have a `*` or a `:placeholder` in their path. Every rule after the first dynamic one counts as dynamic, even if it looks static, so put your static redirects first. Cloudflare ignores the rules over the limit without failing the deployment, which makes them easy to miss.
+
+#### Worker size
+
+Cloudflare used to limit the compressed size of a Worker. The limit is now on the size before compression and it's the same for all plans, so that's what mtow measures. Source maps don't count.
 
 ### Similar projects
 
-## The future
+- [deploy-limits](https://github.com/MOHAMMADHMEAD/deploy-limits) also checks a build against the limits of several hosts.
+- [Size Limit](https://github.com/ai/size-limit) and [bundlewatch](https://github.com/bundlewatch/bundlewatch) compare your JavaScript to a performance budget that you set yourself.
 
 ## Maintainers
 
-_List maintainer(s) for a repository, along with one way of contacting them (e.g. GitHub link or email)._
-
-## Acknowledgments
-
-_State anyone or anything that significantly helped with the development of your project. State public contact hyper-links if applicable._
+[kitschpatrol](https://github.com/kitschpatrol)
 
 <!-- contributing -->
 
