@@ -197,6 +197,9 @@ importers:
       '@types/yargs':
         specifier: ^17.0.35
         version: 17.0.35
+      ignore:
+        specifier: ^7.0.18
+        version: 7.0.18
       lognow:
         specifier: ^0.9.0
         version: 0.9.0

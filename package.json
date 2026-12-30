@@ -1,9 +1,17 @@
 {
 	"name": "mtow",
 	"version": "0.0.0",
-	"description": "A cli+library project.",
+	"description": "CLI tool and TypeScript library to check a build folder against your hosting provider's file count and size limits before you deploy.",
 	"keywords": [
 		"cli",
+		"deployment",
+		"limits",
+		"file-size",
+		"static-site",
+		"cloudflare-workers",
+		"cloudflare-pages",
+		"netlify",
+		"github-pages",
 		"npm-package"
 	],
 	"homepage": "https://github.com/kitschpatrol/mtow",
@@ -48,6 +56,7 @@
 	"dependencies": {
 		"@types/node": "~24.13.6",
 		"@types/yargs": "^17.0.35",
+		"ignore": "^7.0.18",
 		"lognow": "^0.9.0",
 		"yargs": "^18.2.1"
 	},

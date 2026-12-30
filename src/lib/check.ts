@@ -1,0 +1,180 @@
+import type { Usage } from './measure'
+import type { LimitName, ProviderName, ResolvedLimit, TierName } from './providers'
+import { findBuild } from './build'
+import { log } from './log'
+import { measureFolder, measureWorker } from './measure'
+import { getLimits, providers } from './providers'
+
+export type CheckOptions = {
+	/**
+	 * Build folder to check, or a Worker's folder in `.cloudflare/output`.
+	 *
+	 * Defaults to `dist`. For Cloudflare Workers, the default Worker in
+	 * `.cloudflare/output` comes first if there is one.
+	 */
+	folder?: string | undefined
+	/**
+	 * Where the site is hosted.
+	 *
+	 * @default 'cloudflare-workers'
+	 */
+	provider?: ProviderName | undefined
+	/**
+	 * Count warnings as failures.
+	 *
+	 * @default false
+	 */
+	strict?: boolean | undefined
+	/**
+	 * Hosting plan. The tiers depend on the provider, but there's always a free
+	 * one.
+	 *
+	 * @default 'free'
+	 */
+	tier?: TierName | undefined
+	/**
+	 * Percentage of a limit to start warning at. False turns off all warnings,
+	 * and skips limits that providers don't strictly enforce.
+	 *
+	 * @default 80
+	 */
+	warn?: false | number | undefined
+	/**
+	 * File or folder with the bundled Worker code. Only needed if it isn't in
+	 * `.cloudflare/output`.
+	 */
+	worker?: string | undefined
+}
+
+/** How a value compares to a limit. */
+export type Status = 'fail' | 'pass' | 'warn'
+
+/** The result of comparing a build to one limit. */
+export type Check = {
+	/** The highest value found, or the total for limits on the whole build. */
+	actual: number
+	limit: LimitName
+	/** The highest value the provider accepts. Bytes for sizes. */
+	max: number
+	/** Documentation that states the limit. */
+	source: string
+	status: Status
+	/**
+	 * What to look at if the check didn't pass, highest value first.
+	 *
+	 * This is every file or line close to or over a limit of its own. For limits
+	 * on the whole build, it's the ten files or folders that use the most.
+	 */
+	usage: Usage[]
+}
+
+export type Report = {
+	checks: Check[]
+	/** Number of files the provider counts. */
+	fileCount: number
+	/** Absolute path of the checked folder, unless there's only a Worker. */
+	folder: string | undefined
+	/** Whether the build is ready to deploy. */
+	ok: boolean
+	provider: ProviderName
+	tier: TierName
+	/** Bytes in the files the provider counts. */
+	totalSize: number
+	/** Absolute path of the checked Worker code, if there is any. */
+	worker: string | undefined
+}
+
+/** Find the limits to check, and reject options that don't fit the provider. */
+function resolveLimits({
+	provider = 'cloudflare-workers',
+	tier = 'free',
+	warn,
+	worker,
+}: CheckOptions): ResolvedLimit[] {
+	const limits = getLimits(provider, tier).filter(({ isAdvisory }) => warn !== false || !isAdvisory)
+	const { name } = providers[provider]
+
+	if (limits.length === 0) {
+		throw new Error(
+			`Every limit for ${name} is only a warning, so there's nothing to check without them.`,
+		)
+	}
+
+	if (worker !== undefined && limits.every((limit) => limit.name !== 'workerSize')) {
+		throw new Error(`${name} has no limit on the size of a Worker.`)
+	}
+
+	return limits
+}
+
+function getStatus(
+	value: number,
+	{ isAdvisory, max }: ResolvedLimit,
+	warn: false | number,
+): Status {
+	if (!isAdvisory && value > max) {
+		return 'fail'
+	}
+
+	return warn !== false && value * 100 >= max * warn ? 'warn' : 'pass'
+}
+
+/**
+ * Compare a build to the limits of a hosting provider.
+ *
+ * @throws {Error} If an option is invalid, or if there's nothing to check
+ */
+export async function checkLimits(options: CheckOptions = {}): Promise<Report> {
+	const {
+		folder,
+		provider = 'cloudflare-workers',
+		strict = false,
+		tier = 'free',
+		warn = 80,
+		worker,
+	} = options
+
+	if (warn !== false && (!(warn > 0) || !(warn <= 100))) {
+		throw new Error(
+			`Invalid warning threshold "${warn}". Use a percentage from 1 to 100, or false.`,
+		)
+	}
+
+	const limits = resolveLimits({ provider, tier, warn, worker })
+	const build = await findBuild(provider, folder, worker)
+	log.debug(`Checking ${[build.folder, build.worker].filter(Boolean).join(' and ')}`)
+
+	const measurements = {
+		...(build.folder !== undefined && (await measureFolder(build.folder, providers[provider]))),
+		...(build.worker !== undefined && (await measureWorker(build.worker))),
+	}
+	const fileCount = measurements.fileCount?.actual ?? 0
+	if (fileCount === 0 && build.worker === undefined) {
+		throw new Error(`No files to deploy in ${build.folder ?? folder}`)
+	}
+
+	const checks = limits.flatMap((limit): Check[] => {
+		const { max, name, source } = limit
+		const measurement = measurements[name]
+		if (measurement === undefined) {
+			return []
+		}
+
+		const { actual, findUsage } = measurement
+		const status = getStatus(actual, limit, warn)
+		const usage =
+			status === 'pass' ? [] : findUsage(max, (value) => getStatus(value, limit, warn) !== 'pass')
+		return [{ actual, limit: name, max, source, status, usage }]
+	})
+
+	return {
+		checks,
+		fileCount,
+		folder: build.folder,
+		ok: checks.every(({ status }) => status === 'pass' || (status === 'warn' && !strict)),
+		provider,
+		tier,
+		totalSize: measurements.totalSize?.actual ?? 0,
+		worker: build.worker,
+	}
+}

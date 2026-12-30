@@ -3,52 +3,110 @@
 import { log, setDefaultLogOptions } from 'lognow'
 import yargs from 'yargs'
 import { hideBin } from 'yargs/helpers'
+import type { ProviderName, TierName } from '../lib'
 import { bin, version } from '../../package.json' with { type: 'json' }
-import { doSomething, doSomethingElse, setLogger } from '../lib'
+import { checkLimits, formatReport, providers, setLogger } from '../lib'
 
 setLogger(log)
+
+const exitCodes = { error: 2, overLimit: 1 }
+
+const providerNames = Object.keys(providers) as ProviderName[]
+const tierNames = [
+	...new Set(Object.values(providers).flatMap(({ tiers }) => Object.keys(tiers))),
+] as TierName[]
+
+const percentSignPattern = /%$/v
+
+/** Yargs passes false for `--no-warn`, and a string if the value isn't a number. */
+function parseWarn(value: unknown): false | number {
+	const percentage =
+		typeof value === 'string' ? Number(value.replace(percentSignPattern, '')) : value
+
+	if (percentage === false || (typeof percentage === 'number' && !Number.isNaN(percentage))) {
+		return percentage
+	}
+
+	throw new Error(`Invalid --warn value "${String(value)}". Use a percentage from 1 to 100.`)
+}
 
 const cliCommandName = Object.keys(bin).at(0)!
 const yargsInstance = yargs(hideBin(process.argv))
 
-await yargsInstance
-	.scriptName(cliCommandName)
-	.usage('$0 [command]', `Run a ${cliCommandName} command.`)
-	.option('verbose', {
-		default: false,
-		description: 'Run with verbose logging',
-		type: 'boolean',
-	})
-	.middleware((argv) => {
-		// Set log level globally based on verbose flag
-		setDefaultLogOptions({ verbose: argv.verbose })
-	})
-	.command(
-		['$0', 'do-something'],
-		'Run the do-something command.',
-		() => {
-			// Options go here
-		},
-		() => {
-			log.debug('Running command...')
-			process.stdout.write(doSomething() + '\n')
-		},
-	)
-	.command(
-		'do-something-else',
-		'Run the do-something-else command.',
-		() => {
-			// Options go here
-		},
-		() => {
-			log.debug('Running command...')
-			process.stdout.write(doSomethingElse() + '\n')
-		},
-	)
-	.alias('h', 'help')
-	.version(version)
-	.alias('v', 'version')
-	.help()
-	.strict()
-	.wrap(process.stdout.isTTY ? Math.min(120, yargsInstance.terminalWidth()) : 0)
-	.parse()
+try {
+	await yargsInstance
+		.scriptName(cliCommandName)
+		.command(
+			'$0 [folder]',
+			"Check a build folder against your hosting provider's limits before you deploy.",
+			(command) =>
+				command
+					.positional('folder', {
+						defaultDescription: '`dist`, or the output of `cf build` for Cloudflare Workers',
+						describe: 'Build folder to check',
+						type: 'string',
+					})
+					.option('provider', {
+						alias: 'p',
+						choices: providerNames,
+						default: 'cloudflare-workers' as const,
+						description: 'Where the site is hosted',
+					})
+					.option('tier', {
+						alias: 't',
+						choices: tierNames,
+						default: 'free' as const,
+						description: 'Hosting plan; each provider has its own, but all have `free`',
+					})
+					.option('warn', {
+						coerce: parseWarn,
+						default: 80,
+						description: 'Percentage of a limit to start warning at; disable with `--no-warn`',
+						requiresArg: true,
+					})
+					.option('strict', {
+						default: false,
+						description: 'Exit with an error if there are warnings',
+						type: 'boolean',
+					})
+					.option('worker', {
+						description:
+							'File or folder with the bundled Worker code, if `cf build` did not create it',
+						requiresArg: true,
+						type: 'string',
+					})
+					.option('json', {
+						default: false,
+						description: 'Output the report as JSON',
+						type: 'boolean',
+					})
+					.option('verbose', {
+						default: false,
+						description: 'Run with verbose logging',
+						type: 'boolean',
+					}),
+			async ({ folder, json, provider, strict, tier, verbose, warn, worker }) => {
+				setDefaultLogOptions({ verbose })
+				const report = await checkLimits({ folder, provider, strict, tier, warn, worker })
+				const output = json
+					? JSON.stringify(report, undefined, process.stdout.isTTY ? 2 : undefined)
+					: formatReport(report)
+
+				process.stdout.write(`${output}\n`)
+				process.exitCode = report.ok ? 0 : exitCodes.overLimit
+			},
+		)
+		.alias('h', 'help')
+		.version(version)
+		.alias('v', 'version')
+		.help()
+		.strict()
+		.fail((message, error: Error | undefined) => {
+			throw error ?? new Error(`${message}\nRun ${cliCommandName} --help for usage.`)
+		})
+		.wrap(process.stdout.isTTY ? Math.min(120, yargsInstance.terminalWidth()) : 0)
+		.parse()
+} catch (error) {
+	process.stderr.write(`${error instanceof Error ? error.message : String(error)}\n`)
+	process.exitCode = exitCodes.error
+}
