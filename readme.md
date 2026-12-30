@@ -9,6 +9,7 @@
 [![NPM Package mtow](https://img.shields.io/npm/v/mtow.svg)](https://www.npmjs.com/package/mtow)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/license/mit)
 [![CI](https://github.com/kitschpatrol/mtow/actions/workflows/ci.yml/badge.svg)](https://github.com/kitschpatrol/mtow/actions/workflows/ci.yml)
+[![Homebrew](https://img.shields.io/badge/Homebrew-kitschpatrol%2Ftap%2Fmtow-FBB040?logo=homebrew&logoColor=white)](https://github.com/kitschpatrol/homebrew-tap/blob/HEAD/Formula/mtow.rb)
 
 <!-- /badges -->
 
@@ -72,6 +73,12 @@ Run it once without installing:
 
 ```sh
 npx mtow
+```
+
+Or install it globally with Homebrew:
+
+```sh
+brew install kitschpatrol/tap/mtow
 ```
 
 Or install it globally with npm:
@@ -331,7 +338,7 @@ Cloudflare used to limit the compressed size of a Worker. The limit is now on th
 
 Please open an issue to discuss changes before submitting a pull request. Unsolicited PRs are unlikely to be merged.
 
-This repository uses [ksc](https://github.com/kitschpatrol/shared-config) to handle linting and formatting with the usual tools, plus [mdat](https://github.com/kitschpatrol/mdat) for readme placeholder expansion, and [chagent](https://github.com/kitschpatrol/chagent) to maintain the [changelog](changelog.md).
+This repository uses [ksc](https://github.com/kitschpatrol/shared-config) to handle linting and formatting with the usual tools, plus [mdat](https://github.com/kitschpatrol/mdat) for readme placeholder expansion, [chagent](https://github.com/kitschpatrol/chagent) to maintain the [changelog](changelog.md), and [brewpub](https://github.com/kitschpatrol/brewpub) to publish the Homebrew formula.
 
 <!-- /contributing -->
 
