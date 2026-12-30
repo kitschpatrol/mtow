@@ -1,7 +1,6 @@
 #!/usr/bin/env node
 
 import { log, setDefaultLogOptions } from 'lognow'
-import { isatty } from 'node:tty'
 import yargs from 'yargs'
 import { hideBin } from 'yargs/helpers'
 import type { ProviderName, TierName } from '../lib'
@@ -98,11 +97,7 @@ try {
 						type: 'boolean',
 					}),
 			async ({ folder, json, provider, strict, tier, verbose, warn, worker }) => {
-				setDefaultLogOptions({
-					// The `isTTY` property is missing if it's not a terminal, which lognow takes as a yes
-					logToConsole: { colorize: isatty(process.stderr.fd) },
-					verbose,
-				})
+				setDefaultLogOptions({ verbose })
 				const report = await checkLimits({ folder, provider, strict, tier, warn, worker })
 				const output = json
 					? JSON.stringify(report, undefined, process.stdout.isTTY ? 2 : undefined)
