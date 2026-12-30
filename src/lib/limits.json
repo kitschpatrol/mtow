@@ -1,0 +1,359 @@
+{
+	"cloudflare-workers": {
+		"name": "Cloudflare Workers",
+		"tiers": {
+			"free": "Free",
+			"paid": "Paid"
+		},
+		"ignore": ["/.assetsignore", "/_headers", "/_redirects"],
+		"ignoreFile": ".assetsignore",
+		"limits": {
+			"fileCount": {
+				"max": {
+					"free": 20000,
+					"paid": 100000
+				},
+				"source": "https://developers.cloudflare.com/workers/platform/limits/#static-assets"
+			},
+			"fileSize": {
+				"max": "25 MiB",
+				"source": "https://developers.cloudflare.com/workers/platform/limits/#static-assets"
+			},
+			"headerRules": {
+				"max": 100,
+				"source": "https://developers.cloudflare.com/workers/platform/limits/#static-assets"
+			},
+			"headerLength": {
+				"max": 2000,
+				"source": "https://developers.cloudflare.com/workers/platform/limits/#static-assets"
+			},
+			"staticRedirects": {
+				"max": 2000,
+				"source": "https://developers.cloudflare.com/workers/platform/limits/#static-assets"
+			},
+			"dynamicRedirects": {
+				"max": 100,
+				"source": "https://developers.cloudflare.com/workers/platform/limits/#static-assets"
+			},
+			"redirectLength": {
+				"max": 1000,
+				"source": "https://developers.cloudflare.com/workers/platform/limits/#static-assets"
+			},
+			"workerSize": {
+				"max": "64 MiB",
+				"note": "Measured before compression, without source maps. There is no longer a compressed size limit.",
+				"source": "https://developers.cloudflare.com/workers/platform/limits/#worker-size"
+			}
+		}
+	},
+	"cloudflare-pages": {
+		"name": "Cloudflare Pages",
+		"tiers": {
+			"free": "Free",
+			"paid": "Pro, Business, and Enterprise"
+		},
+		"ignore": [
+			"/_headers",
+			"/_redirects",
+			"/_routes.json",
+			"/_worker.js",
+			"/functions",
+			"/.wrangler",
+			".DS_Store",
+			".git",
+			"node_modules"
+		],
+		"limits": {
+			"fileCount": {
+				"max": {
+					"free": 20000,
+					"paid": 100000
+				},
+				"note": "The paid limit needs a Cloudflare Pro, Business, or Enterprise plan, not the Workers Paid plan. The project must also set PAGES_WRANGLER_MAJOR_VERSION=4.",
+				"source": "https://developers.cloudflare.com/pages/platform/limits/#files"
+			},
+			"fileSize": {
+				"max": "25 MiB",
+				"source": "https://developers.cloudflare.com/pages/platform/limits/#file-size"
+			},
+			"headerRules": {
+				"max": 100,
+				"source": "https://developers.cloudflare.com/pages/platform/limits/#headers"
+			},
+			"headerLength": {
+				"max": 2000,
+				"source": "https://developers.cloudflare.com/pages/platform/limits/#headers"
+			},
+			"staticRedirects": {
+				"max": 2000,
+				"source": "https://developers.cloudflare.com/pages/platform/limits/#redirects"
+			},
+			"dynamicRedirects": {
+				"max": 100,
+				"source": "https://developers.cloudflare.com/pages/platform/limits/#redirects"
+			},
+			"redirectLength": {
+				"max": 1000,
+				"source": "https://developers.cloudflare.com/pages/platform/limits/#redirects"
+			}
+		}
+	},
+	"netlify": {
+		"name": "Netlify",
+		"tiers": {
+			"free": "Free",
+			"personal": "Personal",
+			"pro": "Pro",
+			"enterprise": "Enterprise"
+		},
+		"ignore": [".*", "!.well-known", "__MACOSX*", "_headers", "_redirects"],
+		"limits": {
+			"folderFileCount": {
+				"max": 54000,
+				"note": "There is no limit on the number of files in the whole deployment. Subfolders may count as files.",
+				"source": "https://docs.netlify.com/deploy/deploy-overview/#how-atomic-deploys-work"
+			},
+			"fileSize": {
+				"max": "10 MB",
+				"advisory": true,
+				"note": "Larger files \"may fail to upload\", according to the documentation.",
+				"source": "https://docs.netlify.com/build/configure-builds/troubleshooting-tips/#large-files-or-sites"
+			}
+		}
+	},
+	"github-pages": {
+		"name": "GitHub Pages",
+		"tiers": {
+			"free": "Free",
+			"pro": "Pro",
+			"team": "Team",
+			"enterprise": "Enterprise Cloud"
+		},
+		"ignore": [".*"],
+		"limits": {
+			"totalSize": {
+				"max": "1 GiB",
+				"note": "Documented as 1 GB. The deploy-pages action defines it as 1,073,741,824 bytes.",
+				"source": "https://docs.github.com/en/pages/getting-started-with-github-pages/github-pages-limits#usage-limits"
+			},
+			"fileSize": {
+				"max": "100 MiB",
+				"advisory": true,
+				"note": "A limit on files in a Git repository. It only applies to sites published from a branch, not from GitHub Actions.",
+				"source": "https://docs.github.com/en/repositories/working-with-files/managing-large-files/about-large-files-on-github#file-size-limits"
+			}
+		}
+	},
+	"gitlab-pages": {
+		"name": "GitLab Pages",
+		"tiers": {
+			"free": "Free",
+			"premium": "Premium",
+			"ultimate": "Ultimate"
+		},
+		"limits": {
+			"totalSize": {
+				"max": "1 GiB",
+				"note": "Documented as 1 GB. GitLab counts in powers of 1024. The limit on self-managed instances is up to the administrator.",
+				"source": "https://docs.gitlab.com/user/project/pages/#maximum-size-of-a-pages-site"
+			},
+			"fileCount": {
+				"max": 200000,
+				"note": "GitLab also counts folders and links.",
+				"source": "https://docs.gitlab.com/administration/instance_limits/#number-of-files-per-gitlab-pages-website"
+			},
+			"redirectRules": {
+				"max": 1000,
+				"note": "GitLab ignores the rules after the first 1,000.",
+				"source": "https://docs.gitlab.com/user/project/pages/redirects/"
+			}
+		}
+	},
+	"vercel": {
+		"name": "Vercel",
+		"tiers": {
+			"free": "Hobby",
+			"pro": "Pro",
+			"enterprise": "Enterprise"
+		},
+		"ignore": [".cache", ".DS_Store", ".git", ".vercel", "node_modules"],
+		"ignoreFile": ".vercelignore",
+		"limits": {
+			"fileCount": {
+				"max": 15000,
+				"advisory": true,
+				"note": "Only applies to deployments from the command line, and not with --archive=tgz.",
+				"source": "https://vercel.com/docs/limits#files"
+			},
+			"totalSize": {
+				"max": {
+					"free": "100 MB",
+					"pro": "1 GB"
+				},
+				"advisory": true,
+				"note": "Only applies to deployments from the command line. In practice, Vercel seems to compare it to each file.",
+				"source": "https://vercel.com/docs/limits#static-file-uploads"
+			}
+		}
+	},
+	"firebase-hosting": {
+		"name": "Firebase Hosting",
+		"tiers": {
+			"free": "Spark",
+			"blaze": "Blaze"
+		},
+		"ignore": ["firebase.json", ".*", "node_modules", "firebase-debug.log", "firebase-debug.*.log"],
+		"limits": {
+			"fileSize": {
+				"max": "2 GB",
+				"source": "https://firebase.google.com/docs/hosting/usage-quotas-pricing"
+			},
+			"totalSize": {
+				"max": {
+					"free": "10 GB"
+				},
+				"advisory": true,
+				"note": "Shared by every site and every release Firebase keeps for a project, so a smaller build can also go over.",
+				"source": "https://firebase.google.com/docs/hosting/usage-quotas-pricing#storage-quota"
+			}
+		}
+	},
+	"azure-static-web-apps": {
+		"name": "Azure Static Web Apps",
+		"tiers": {
+			"free": "Free",
+			"standard": "Standard"
+		},
+		"limits": {
+			"totalSize": {
+				"max": {
+					"free": "250 MiB",
+					"standard": "500 MiB"
+				},
+				"note": "Documented as 250 MB and 500 MB. Error messages give the limits as 262,144,000 and 524,288,000 bytes.",
+				"source": "https://learn.microsoft.com/en-us/azure/static-web-apps/quotas"
+			},
+			"fileCount": {
+				"max": 15000,
+				"source": "https://learn.microsoft.com/en-us/azure/static-web-apps/quotas"
+			}
+		}
+	},
+	"aws-amplify": {
+		"name": "AWS Amplify",
+		"tiers": {
+			"free": "Basic",
+			"pro": "Pro",
+			"pro-plus": "Pro Plus"
+		},
+		"ignore": [".git"],
+		"ignoreFile": ".amplifyignore",
+		"limits": {
+			"totalSize": {
+				"max": "1 GiB",
+				"note": "Documented as 1 GB. Amplify's own framework adapters count in powers of 1024.",
+				"source": "https://docs.aws.amazon.com/amplify/latest/userguide/quotas-chapter.html"
+			},
+			"fileCount": {
+				"max": 10000,
+				"source": "https://docs.aws.amazon.com/amplify/latest/userguide/quotas-chapter.html"
+			},
+			"fileSize": {
+				"max": "100 MiB",
+				"note": "Documented as 100 MB. Amplify's own framework adapters count in powers of 1024.",
+				"source": "https://docs.aws.amazon.com/amplify/latest/userguide/quotas-chapter.html"
+			}
+		}
+	},
+	"railway": {
+		"name": "Railway",
+		"tiers": {
+			"free": "Free",
+			"hobby": "Hobby",
+			"pro": "Pro",
+			"enterprise": "Enterprise"
+		},
+		"ignore": [".git", "node_modules"],
+		"limits": {
+			"totalSize": {
+				"max": "1 GiB",
+				"source": "https://docs.railway.com/websites#limits-and-pricing"
+			},
+			"fileSize": {
+				"max": "25 MiB",
+				"source": "https://docs.railway.com/websites#limits-and-pricing"
+			}
+		}
+	},
+	"surge": {
+		"name": "Surge",
+		"tiers": {
+			"free": "Free",
+			"pro": "Pro"
+		},
+		"ignore": [".*", "*.*~", "bower_components", "node_modules"],
+		"ignoreFile": ".surgeignore",
+		"limits": {
+			"totalSize": {
+				"max": "450 MB",
+				"note": "The documentation doesn't say whether this is in powers of 1000 or 1024, so it's the lower of the two.",
+				"source": "https://surge.sh/docs/cli/publishing"
+			},
+			"fileCount": {
+				"max": 10100,
+				"source": "https://surge.sh/docs/cli/publishing"
+			}
+		}
+	},
+	"neocities": {
+		"name": "Neocities",
+		"tiers": {
+			"free": "Free",
+			"supporter": "Supporter"
+		},
+		"ignore": [".git"],
+		"limits": {
+			"totalSize": {
+				"max": {
+					"free": "1 GB",
+					"supporter": "50 GB"
+				},
+				"source": "https://neocities.org/supporter"
+			},
+			"fileCount": {
+				"max": {
+					"free": 15000,
+					"supporter": 100000
+				},
+				"note": "Only stated in the source code. Neocities also counts folders.",
+				"source": "https://github.com/neocities/neocities/blob/master/models/site.rb"
+			},
+			"fileSize": {
+				"max": "100 MB",
+				"source": "https://neocities.org/api#upload"
+			}
+		}
+	},
+	"itch-io": {
+		"name": "itch.io",
+		"tiers": {
+			"free": "Free"
+		},
+		"limits": {
+			"totalSize": {
+				"max": "500 MB",
+				"note": "Measured after extracting the ZIP file. itch.io can raise its limits on request.",
+				"source": "https://itch.io/docs/creators/html5#zip-file-requirements"
+			},
+			"fileCount": {
+				"max": 1000,
+				"note": "Folders may count too, according to one report.",
+				"source": "https://itch.io/docs/creators/html5#zip-file-requirements"
+			},
+			"fileSize": {
+				"max": "200 MB",
+				"source": "https://itch.io/docs/creators/html5#zip-file-requirements"
+			}
+		}
+	}
+}
