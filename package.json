@@ -12,7 +12,8 @@
 		"cloudflare-pages",
 		"netlify",
 		"github-pages",
-		"npm-package"
+		"npm-package",
+		"homebrew-formula"
 	],
 	"homepage": "https://github.com/kitschpatrol/mtow",
 	"bugs": "https://github.com/kitschpatrol/mtow/issues",
